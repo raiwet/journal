@@ -240,7 +240,7 @@
 					<p>In Settings, tap <b>Choose a CSV</b>, or drop the file anywhere on the page. You'll see how many entries it found before anything changes.</p>
 					<p>The first row has to be column names. Their order doesn't matter, capitals don't matter, and any other columns are ignored.</p>
 					<dl class="cols">
-						<dt>Date (needed)</dt><dd>Year, month, day, like 2025-03-14. 2025/3/14 works too.</dd>
+						<dt>Date (needed)</dt><dd>Year, month, day, like 2025-03-14. Slashes work too, in the same order.</dd>
 						<dt>Entry (needed)</dt><dd>What you wrote. Line breaks are fine inside quotes.</dd>
 						<dt>Title</dt><dd>Optional.</dd>
 						<dt>Emoji</dt><dd>Optional. One emoji; anything else is left off.</dd>
@@ -279,6 +279,7 @@
 			</dialog>
 		</main>
 
+		<script src="/assets/tools/2026-12/dates.js"></script>  <!-- dates in numbers as yyyy-mm-dd -->
 		<script src="entries.js"></script>
 
 		<script src="app.js"></script>
