@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<!--
+	Journal: raiwet.ca/journal/
+	One entry a day with an optional title, emoji and rating, in the spirit of
+	Matthew Dicks' Homework for Life. Saves on the device first, then to its own
+	Google Sheet (/assets/tools/2026-12/sheet-script.gs), in a tab called "Journal".
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://nominatim.openstreetmap.org; form-action 'none'; base-uri 'none'">
+		<meta name="robots" content="noindex">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<title>Journal</title>
+		<meta name="description" content="A line or two a day.">
+
+		<link rel="icon" type="image/png" sizes="192x192" href="icon.png">  <!-- home screens need a PNG -->
+		<link rel="icon" type="image/svg+xml" href="icon.svg">
+		<link rel="apple-touch-icon" href="icon.png">
+		<link rel="stylesheet" href="/assets/tools/2026-12/scroll.css">
+		<link rel="stylesheet" href="/assets/tools/2026-12/tool.css">
+		<link rel="stylesheet" href="style.css">
+		<script src="/assets/tools/2026-12/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+	</head>
+	<body>
+		<nav class="nav" id="site-nav" data-logo></nav>
+
+		<main class="tool">
+			<img class="logo" src="icon.svg" alt="">
+			<h1>Journal</h1>
+
+			<div class="choices views" role="radiogroup" aria-label="View">
+				<label><input type="radio" name="view" value="log" checked><span>Write</span></label>
+				<label><input type="radio" name="view" value="history"><span>History</span></label>
+				<label><input type="radio" name="view" value="progress"><span>Progress</span></label>
+			</div>
+			<div class="bar">
+				<p class="sync muted" id="sync" role="status"></p>
+			</div>
+
+			<!-- ── Write ───────────────────────────── -->
+			<section id="view-log" class="side-split">
+				<div class="drafted" id="draft" hidden><span id="draft-text"></span><button type="button" id="discard">Discard</button></div>
+				<div><label for="date">Date</label><input id="date" type="date" style="max-width: 22rem"></div>
+
+				<!-- What you posted that day -->
+				<article class="posted" id="posted" hidden>
+					<div id="posted-body"></div>
+					<div class="row"><button type="button" id="edit">Edit</button></div>
+				</article>
+
+				<div class="form" id="form">
+				<div class="editing" id="editing" hidden><span id="editing-text"></span></div>
+				<div><label for="title">Title <span class="muted" style="font-weight: 400">(optional)</span></label><input id="title" type="text" maxlength="120" autocomplete="off"></div>
+				<div>
+					<label for="text">Entry</label>
+					<textarea id="text" rows="5" placeholder="What happened today that you'll want to remember?"></textarea>
+					<p class="under muted"><span id="draft-status" role="status"></span><span id="words"></span></p>
+				</div>
+				<div>
+					<label for="location">Location <span class="muted" style="font-weight: 400">(optional)</span></label>
+					<div class="place-row">
+						<input id="location" type="text" list="places" maxlength="120" autocomplete="off" placeholder="Type a place, or tap the pin">
+						<button type="button" id="locate" aria-label="Fill in where I am"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button>
+					</div>
+					<datalist id="places"></datalist>
+					<p class="under muted" id="locate-status" role="status"></p>
+				</div>
+				<div role="group" aria-labelledby="emoji-label">
+					<span class="label" id="emoji-label">Emoji <span class="muted" style="font-weight: 400">(optional)</span></span>
+					<div class="emoji-row">
+						<div class="choices" id="emojis"></div>
+						<div class="own">
+							<input type="radio" id="own-radio" tabindex="-1" aria-hidden="true">
+							<input type="text" id="own-emoji" placeholder="+" aria-label="Your own emoji" aria-describedby="emoji-error" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+						</div>
+					</div>
+					<p class="emoji-error" id="emoji-error" role="alert"></p>
+				</div>
+				<div role="group" aria-labelledby="rating-label">
+					<span class="label" id="rating-label">Rating <span class="muted" style="font-weight: 400">(optional)</span></span>
+					<div class="rating-row"><div class="stars" id="stars" role="radiogroup" aria-labelledby="rating-label"></div><span class="muted" id="rating-text"></span></div>
+				</div>
+				<div class="row">
+					<button type="button" class="main" id="save">Post</button>
+					<button type="button" id="cancel" hidden>Cancel</button>
+				</div>
+				<div class="row" id="delete-row" hidden><button type="button" class="quiet" id="delete">Delete this entry</button></div>
+				</div>
+				<div class="memories side" id="memories" hidden>
+					<h2>On this day</h2>
+					<div class="memory-list" id="memory-list"></div>
+				</div>
+			</section>
+
+			<!-- ── History ─────────────────────────── -->
+			<section id="view-history" hidden>
+				<div class="search-row" role="search">
+					<input id="search" type="text" placeholder="Search your journal" aria-label="Search" autocomplete="off" enterkeyhint="search">
+					<button type="button" id="random"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>Random</span></button>
+				</div>
+				<div class="filters">
+					<select id="filter-emoji" aria-label="Emoji"></select>
+					<select id="filter-rating" aria-label="Rating">
+						<option value="">Any rating</option>
+						<option value="5">★★★★★</option>
+						<option value="4">★★★★ and up</option>
+						<option value="3">★★★ and up</option>
+						<option value="2">★★ and up</option>
+					</select>
+				</div>
+				<select id="jump" aria-label="Go to a month"></select>
+				<p class="found muted" id="found" role="status"></p>
+				<div id="history"></div>
+				<div class="row"><button type="button" id="more-history" hidden>Show older</button></div>
+			</section>
+
+			<!-- ── Progress ────────────────────────── -->
+			<section id="view-progress" hidden>
+				<h2>Last six months</h2>
+				<div class="calendar" id="calendar"></div>
+				<p class="legend muted"><span style="margin-left: 0">Not written</span><i style="background: color-mix(in srgb, var(--text) 9%, var(--bg))"></i><i style="background: color-mix(in srgb, var(--brand) 32%, var(--bg))"></i><i style="background: color-mix(in srgb, var(--brand) 64%, var(--bg))"></i><i style="background: var(--brand)"></i><span>5 stars</span></p>
+				<dl class="stats" id="stats"></dl>
+				<div class="block" id="chart-box" hidden>
+					<h2>Ratings</h2>
+					<div class="choices range" role="radiogroup" aria-label="Range">
+						<label><input type="radio" name="range" value="30"><span>Month</span></label>
+						<label><input type="radio" name="range" value="91" checked><span>3 months</span></label>
+						<label><input type="radio" name="range" value="365"><span>Year</span></label>
+						<label><input type="radio" name="range" value="all"><span>All</span></label>
+					</div>
+					<div class="chart" id="chart"></div>
+				</div>
+				<div class="block" id="place-box" hidden>
+					<h2>Where you've written from</h2>
+					<ul class="top-places" id="top-places"></ul>
+				</div>
+				<div class="block" id="emoji-box" hidden>
+					<h2>Most used emojis</h2>
+					<ul class="top-emojis" id="top-emojis"></ul>
+				</div>
+			</section>
+
+			<div class="foot">
+				<div id="toast-home"><div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>Undo</button></div></div>
+				<div class="nudge-row">
+					<div class="nudge" id="nudge" role="note" hidden>
+						<p>Connect a Google Sheet, so everything is saved there and on your other devices.</p>
+						<p><button type="button" class="link" id="nudge-settings">Open Settings</button> · <button type="button" class="link" data-open-guide>How to set it up</button></p>
+						<button type="button" class="nudge-close" id="nudge-close" aria-label="Hide this">×</button>
+					</div>
+				</div>
+				<button type="button" id="open-settings"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
+				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
+			</div>
+
+			<!-- ── Reading one entry ───────────────── -->
+			<dialog id="reader" aria-labelledby="reader-title">
+				<div class="dialog-head"><h2 id="reader-title"></h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<div id="reader-body"></div>
+					<div class="row"><button type="button" id="reader-another"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span style="margin-left: 0.45rem">Another</span></button><button type="button" id="reader-edit">Edit</button></div>
+				</div>
+			</dialog>
+
+			<div class="drop" id="drop" hidden><div>Drop a CSV to import it</div></div>
+
+			<!-- ── Importing ───────────────────────── -->
+			<dialog id="importer" aria-labelledby="import-title">
+				<div class="dialog-head"><h2 id="import-title">Import</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<p id="import-text" role="status"></p>
+					<p class="muted" id="import-more"></p>
+					<div class="row"><button type="button" class="main" id="import-go">Import</button><button type="button" id="import-skip" hidden>Keep mine</button><button type="button" id="import-cancel">Cancel</button></div>
+				</div>
+			</dialog>
+
+			<!-- ── Settings ────────────────────────── -->
+			<dialog id="settings" class="two-col" aria-labelledby="settings-title">
+				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<section class="part">
+					<h3 style="margin-top: 0">Sync</h3>
+					<p class="muted">Keeps your entries on all your devices. The <button type="button" class="link" data-open-guide>Guide</button> shows how to set it up.</p>
+					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
+					<div><label for="url">Script address</label><input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div><label for="key">Key</label><input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div class="row"><button type="button" class="main" id="connect">Save</button><button type="button" id="edit-sheet">Edit</button></div>
+					<div class="row" id="disconnect-row"><button type="button" class="quiet" id="disconnect" hidden>Disconnect this device</button></div>
+					<p class="muted" id="connect-status" role="status"></p>
+					</section>
+					<section class="part">
+					<h3>Import</h3>
+					<p class="muted">Bring in entries from a CSV file, or drop one anywhere on the page. The <button type="button" class="link" data-open-guide="guide-import">Guide</button> shows how to lay it out.</p>
+					<div class="row"><button type="button" id="import-pick">Choose a CSV</button></div>
+					<input type="file" id="import-file" accept=".csv,.tsv,.txt,text/csv" hidden>
+					</section>
+					<section class="part">
+					<h3>Backup</h3>
+					<p class="muted">Everything on this device, as a spreadsheet file. It imports back as it is.</p>
+					<div class="row"><button type="button" id="export">Download CSV</button></div>
+					</section>
+				</div>
+			</dialog>
+
+			<!-- ── Guide ───────────────────────────── -->
+			<dialog id="guide" class="two-col" aria-labelledby="guide-title">
+				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<section class="part">
+					<h3 style="margin-top: 0">The idea</h3>
+					<p>This follows Matthew Dicks' "Homework for Life" from his book <i>Storyworthy</i>. At the end of each day, ask yourself which moment from today you'd tell as a story if you had to, then write it down. A sentence or two is plenty.</p>
+					<p>Most days feel like nothing happened. Doing this every day trains you to notice the small moments, and over time it becomes a record of a life you'd otherwise forget.</p>
+					</section>
+					<section class="part">
+					<h3>Writing</h3>
+					<p>One entry a day. Write it and tap <b>Post</b>. After that, the day shows what you posted; tap <b>Edit</b> to change it, then <b>Save changes</b> or <b>Cancel</b>. Deleting is in Edit too. The title, emoji and rating are all optional.</p>
+					<p>What you type is kept as a draft on this device as you go, so closing the page or switching days won't lose it. It goes to your Sheet when you post or save.</p>
+					</section>
+					<section class="part">
+					<h3>Stars</h3>
+					<p>Tap a star once for a full star, again for a half star, and a third time to clear the rating.</p>
+					</section>
+					<section class="part">
+					<h3>Location</h3>
+					<p>Type a place, pick one you've used before from the suggestions, or tap the pin to fill in where you are. The pin asks your browser for your location, then looks up the town's name on OpenStreetMap; that only happens when you tap it. Entries with a pinned location get a map link.</p>
+					</section>
+					<section class="part">
+					<h3>Emoji</h3>
+					<p>Your last five emojis are ready to tap. For another, tap the dashed pill and type one: on a phone, switch to the emoji keyboard; on Windows, press <b>Win + .</b>; on a Mac, press <b>Ctrl + Cmd + Space</b>. It takes one emoji only. Tap a picked emoji again to unpick it.</p>
+					</section>
+					<section class="part">
+					<h3>Looking back</h3>
+					<p><b>On this day</b>, under Write, shows what you wrote on this date in past years, and on this day of the month over the past year.</p>
+					<p><b>History</b> lets you search, filter by emoji or rating, and jump to any month. <b>Random</b> opens an entry at random. Tap <b>Another</b> to keep going.</p>
+					<p><b>Progress</b> shows the days you've written, your streaks, your ratings over time and your most used emojis. A streak still counts today until the day is over.</p>
+					</section>
+					<section class="part">
+					<h3 id="guide-import">Importing from a CSV</h3>
+					<p>In Settings, tap <b>Choose a CSV</b>, or drop the file anywhere on the page. You'll see how many entries it found before anything changes.</p>
+					<p>The first row has to be column names. Their order doesn't matter, capitals don't matter, and any other columns are ignored.</p>
+					<dl class="cols">
+						<dt>Date (needed)</dt><dd>Year, month, day, like 2025-03-14. 2025/3/14 works too.</dd>
+						<dt>Entry (needed)</dt><dd>What you wrote. Line breaks are fine inside quotes.</dd>
+						<dt>Title</dt><dd>Optional.</dd>
+						<dt>Emoji</dt><dd>Optional. One emoji; anything else is left off.</dd>
+						<dt>Rating</dt><dd>Optional. A number from 0 to 5, in halves like 3.5, or stars like ★★★½.</dd>
+						<dt>Location</dt><dd>Optional. A place name, like Regina, Saskatchewan. Latitude and Longitude columns add a map link.</dd>
+					</dl>
+					<p>For example:</p>
+					<pre class="example">Date,Title,Entry,Emoji,Rating
+2025-03-14,First snow,"The dog ran in circles, then lay down in it.",❄️,4.5
+2025-03-15,,Coffee with Dad. He finally told the fishing story.,☕,4</pre>
+					<p>Put quotes around an entry that has commas or line breaks in it. Spreadsheet apps do this for you: in Google Sheets choose <b>File → Download → CSV</b>, and in Excel save as <b>CSV UTF-8</b> so emojis come through. Semicolon and tab separated files work too.</p>
+					<p>It's one entry a day, so if a day is in the file twice, the last one is used. If the file has days you've already written, you choose whether to replace them or keep what you have. Rows without a date or an entry, or dated in the future, are skipped, and you'll be told how many.</p>
+					<p>Other names work for columns too: Day for Date; Text, Journal, Body or Notes for Entry; Stars for Rating; Place for Location.</p>
+					</section>
+					<section class="part">
+					<h3>Saving</h3>
+					<p>Entries save on this device right away, even offline, and go to your Google Sheet when you're online, in a tab called "Journal".</p>
+					</section>
+					<section class="part">
+					<h3 id="guide-setup">Setting up your Google Sheet</h3>
+					<p>Use a new Sheet for your journal, apart from the trackers'. The script is the same one.</p>
+					<ol>
+						<li>Make a new Google Sheet, at <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a>.</li>
+						<li>Choose <b>Extensions → Apps Script</b>. Delete what's there and paste in the script. <button type="button" id="copy-script" style="display: inline-flex; min-height: 36px; margin-top: 0.4rem">Copy the script</button></li>
+						<li>Save, pick <b>setup</b> beside <b>Run</b>, and tap Run. Allow it (choose <b>Advanced → Go to … (unsafe)</b>, since Google hasn't reviewed your own script).</li>
+						<li>Copy the key from the <b>Execution log</b>.</li>
+						<li>Choose <b>Deploy → New deployment → Web app</b>, with <b>Execute as</b> Me and <b>Who has access</b> Anyone. Copy the address.</li>
+						<li>Paste the address and key into Settings and tap Save. Do this once on each device.</li>
+					</ol>
+					</section>
+					<section class="part">
+					<h3>Privacy</h3>
+					<p>Your entries go only to your own Google Sheet, and are kept on this device so it works offline. Only someone with the key can read or change them through the script.</p>
+					</section>
+				</div>
+			</dialog>
+		</main>
+
+		<script src="entries.js"></script>
+
+		<script src="app.js"></script>
+	</body>
+</html>
