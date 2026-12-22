@@ -1,9 +1,11 @@
 // The Journal's tests
 import { test, expect, trackerTests, stored } from '../.site/tests/kit/common.mjs';
 
+let n = 0;
 async function add(page, text) {
 	await page.click('label:has(input[value="log"])');
-	if (await page.locator('#edit').isVisible()) await page.click('#edit');  // today's already posted: add to it
+	await page.fill('#date', `2026-0${1 + (n % 9)}-1${n++ % 9}`);  // one entry a day: a new day each time
+	if (await page.locator('#edit').isVisible()) await page.click('#edit');  // that day's already posted: add to it
 	await page.fill('#text', text);
 	await page.click('#save');
 	await expect(page.locator('#toast-text')).toBeVisible();
