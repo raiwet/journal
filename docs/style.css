@@ -159,7 +159,7 @@ dialog { max-height: min(calc(100% - 1.5rem), calc(var(--vh, 100dvh) - 1.5rem));
 .own { position: relative; }
 .own input[type="radio"] { position: absolute; inset: 0; margin: 0; opacity: 0; pointer-events: none; }
 .tool .own input[type="text"] { box-sizing: border-box; width: 3rem; min-height: 0; height: 44px; padding: 0 0.4rem; border: 2px dashed var(--brand); border-radius: 22px; background: none; font-size: 1.4rem; text-align: center; }
-.tool .own input[type="text"]::placeholder { font-size: 1.1rem; }
+.tool .own input[type="text"]::placeholder { font-size: 1.5rem; font-weight: 700; line-height: 1; color: var(--brand); opacity: 1; }  /* a bold + in the middle of the circle */
 .tool .own input:checked + input[type="text"] { border-style: solid; background: var(--brand); }
 .tool .own input[aria-invalid="true"] { border-style: solid; }
 .emoji-error { min-height: 1.4rem; margin: 0.35rem 0 0 !important; font-size: 0.95rem !important; font-weight: 600; }
