@@ -64,22 +64,22 @@
 
 			<!-- ── Write ───────────────────────────── -->
 			<section id="view-log" class="side-split">
-				<div class="draft-notice" id="draft" hidden><span id="draft-text"></span><button type="button" id="discard">Discard</button></div>
+				<div class="draft-notice" id="draft-notice" hidden><span id="draft-text"></span><button type="button" id="discard-draft">Discard</button></div>
 				<div><label for="date">Date</label><input id="date" type="date" style="max-width: 22rem"></div>
 
 				<!-- What you posted that day -->
 				<article class="posted" id="posted" hidden>
 					<div id="posted-body"></div>
-					<div class="row"><button type="button" id="edit">Edit</button></div>
+					<div class="row"><button type="button" id="edit-posted">Edit</button></div>
 				</article>
 
-				<div class="form" id="form">
-				<div class="editing" id="editing" hidden><span id="editing-text"></span></div>
+				<div class="form" id="entry-form">
+				<div class="editing" id="editing" hidden><span id="editing-name"></span></div>
 				<div><label for="title">Title <span class="muted" style="font-weight: 400">(optional)</span></label><input id="title" type="text" maxlength="120" autocomplete="off"></div>
 				<div>
 					<label for="text">Entry</label>
 					<textarea id="text" rows="5" placeholder="What happened today that you'll want to remember?"></textarea>
-					<p class="field-note muted"><span id="draft-status" role="status"></span><span id="words"></span></p>
+					<p class="field-note muted"><span id="draft-status" role="status"></span><span id="word-count"></span></p>
 				</div>
 				<div>
 					<label for="location">Location <span class="muted" style="font-weight: 400">(optional)</span></label>
@@ -95,7 +95,7 @@
 					<div class="emoji-row">
 						<div class="choices" id="emojis"></div>
 						<div class="own-emoji">
-							<input type="radio" id="own-radio" tabindex="-1" aria-hidden="true">
+							<input type="radio" id="own-emoji-radio" tabindex="-1" aria-hidden="true">
 							<input type="text" id="own-emoji" placeholder="+" aria-label="Your own emoji" aria-describedby="emoji-error" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
 						</div>
 					</div>
@@ -107,7 +107,7 @@
 				</div>
 				<div class="row">
 					<button type="button" class="main" id="save">Post</button>
-					<button type="button" id="cancel" hidden>Cancel</button>
+					<button type="button" id="cancel-edit" hidden>Cancel</button>
 				</div>
 				<div class="row" id="delete-row" hidden><button type="button" class="quiet" id="delete">Delete this entry</button></div>
 				</div>
@@ -121,7 +121,7 @@
 			<section id="view-history" hidden>
 				<div class="search-row" role="search">
 					<input id="search" type="text" placeholder="Search your journal" aria-label="Search" autocomplete="off" enterkeyhint="search">
-					<button type="button" id="random"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>Random</span></button>
+					<button type="button" id="random-entry"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>Random</span></button>
 				</div>
 				<div class="filters">
 					<select id="filter-emoji" aria-label="Emoji"></select>
@@ -133,7 +133,7 @@
 						<option value="2">★★ and up</option>
 					</select>
 				</div>
-				<select id="jump" aria-label="Go to a month"></select>
+				<select id="jump-to-month" aria-label="Go to a month"></select>
 				<p class="found muted" id="found" role="status"></p>
 				<div id="history"></div>
 				<div class="row"><button type="button" id="more-history" hidden>Show older</button></div>
@@ -142,7 +142,7 @@
 			<!-- ── Progress ────────────────────────── -->
 			<section id="view-progress" hidden>
 				<h2>Last six months</h2>
-				<div class="year-calendar" id="calendar"></div>
+				<div class="year-calendar" id="year-calendar"></div>
 				<p class="legend muted"><span style="margin-left: 0">Not written</span><i style="background: color-mix(in srgb, var(--text) 9%, var(--bg))"></i><i style="background: color-mix(in srgb, var(--brand) 32%, var(--bg))"></i><i style="background: color-mix(in srgb, var(--brand) 64%, var(--bg))"></i><i style="background: var(--brand)"></i><span>5 stars</span></p>
 				<dl class="stats" id="stats"></dl>
 				<div class="progress-block" id="chart-box" hidden>
@@ -155,11 +155,11 @@
 					</div>
 					<div class="chart" id="chart"></div>
 				</div>
-				<div class="progress-block" id="place-box" hidden>
+				<div class="progress-block" id="top-places-box" hidden>
 					<h2>Where you've written from</h2>
 					<ul class="top-places" id="top-places"></ul>
 				</div>
-				<div class="progress-block" id="emoji-box" hidden>
+				<div class="progress-block" id="top-emojis-box" hidden>
 					<h2>Most used emojis</h2>
 					<ul class="top-emojis" id="top-emojis"></ul>
 				</div>
@@ -187,10 +187,10 @@
 				</div>
 			</dialog>
 
-			<div class="drop-zone" id="drop" hidden><div>Drop a CSV to import it</div></div>
+			<div class="drop-zone" id="drop-zone" hidden><div>Drop a CSV to import it</div></div>
 
 			<!-- ── Importing ───────────────────────── -->
-			<dialog id="importer" aria-labelledby="import-title">
+			<dialog id="import-dialog" aria-labelledby="import-title">
 				<div class="dialog-head"><h2 id="import-title">Import</h2><button type="button" data-close>Done</button></div>
 				<div class="dialog-body">
 					<p id="import-text" role="status"></p>
@@ -207,8 +207,8 @@
 					<h3 style="margin-top: 0">Sync</h3>
 					<p class="muted">Keeps your entries on all your devices. The <button type="button" class="link" data-open-guide>Guide</button> shows how to set it up.</p>
 					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
-					<div><label for="url">Script address</label><input id="url" data-copy type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-					<div><label for="key">Key</label><input id="key" data-copy type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div><label for="sheet-url">Script address</label><input id="sheet-url" data-copy type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div><label for="sheet-key">Key</label><input id="sheet-key" data-copy type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
 					<div class="row"><button type="button" class="main" id="connect">Save</button><button type="button" id="edit-sheet">Edit</button></div>
 					<div class="row" id="disconnect-row"><button type="button" class="quiet" id="disconnect" hidden>Disconnect this device</button></div>
 					<p class="muted" id="connect-status" role="status"></p>

@@ -1,7 +1,7 @@
 // ═════════════════════════════════════════════
 // Journal entries as data: Sheet rows, emojis, streaks and memories. Nothing here touches the page.
 // ═════════════════════════════════════════════
-const J = (function () {
+const Entries = (function () {
 	const TABLE = 'Journal';
 	const COLUMNS = [
 		['Entry ID', '@'], ['Date', 'yyyy-mm-dd'], ['Emoji', '@'], ['Rating', 'General'], ['Title', '@'], ['Entry', '@'],
@@ -9,8 +9,8 @@ const J = (function () {
 	];
 	const STARTERS = ['😄', '🙂', '😐', '😔', '😤'];  // until you've used five of your own
 
-	const day = d => new Date(d + 'T12:00').getTime() / 86400000;
-	const addDays = (d, n) => new Date((day(d) + n) * 86400000).toISOString().slice(0, 10);
+	const dayNumber = d => new Date(d + 'T12:00').getTime() / 86400000;
+	const addDays = (d, n) => new Date((dayNumber(d) + n) * 86400000).toISOString().slice(0, 10);
 	const words = text => (String(text).trim().match(/\S+/g) || []).length;
 
 	// ── One emoji, and only one ──────────────────
@@ -81,7 +81,7 @@ const J = (function () {
 	function streaks(entries, today) {
 		const days = [...new Set(Object.values(entries).map(e => e.date))].sort();
 		let longest = 0, run = 0, prev = null;
-		for (const d of days) { run = prev && day(d) - day(prev) === 1 ? run + 1 : 1; longest = Math.max(longest, run); prev = d; }
+		for (const d of days) { run = prev && dayNumber(d) - dayNumber(prev) === 1 ? run + 1 : 1; longest = Math.max(longest, run); prev = d; }
 		const have = new Set(days);
 		let current = 0, d = have.has(today) ? today : addDays(today, -1);
 		while (have.has(d)) { current++; d = addDays(d, -1); }
@@ -90,15 +90,15 @@ const J = (function () {
 
 	// What you wrote on this date in past years, and on this day of the month in the past year
 	function memories(entries, date) {
-		const [y, m, dd] = date.split('-').map(Number), out = [];
+		const [y, m, dd] = date.split('-').map(Number), dates = [];
 		for (const e of newest(entries)) {
 			if (e.date >= date) continue;
 			const [ey, em, ed] = e.date.split('-').map(Number);
 			const months = (y - ey) * 12 + (m - em);
-			if (em === m && ed === dd) out.push({ e, label: y - ey === 1 ? 'A year ago' : `${y - ey} years ago` });
-			else if (ed === dd && months > 0 && months < 12) out.push({ e, label: months === 1 ? 'A month ago' : `${months} months ago` });
+			if (em === m && ed === dd) dates.push({ e, label: y - ey === 1 ? 'A year ago' : `${y - ey} years ago` });
+			else if (ed === dd && months > 0 && months < 12) dates.push({ e, label: months === 1 ? 'A month ago' : `${months} months ago` });
 		}
-		return out;
+		return dates;
 	}
 
 	// ── Pictures ─────────────────────────────────
@@ -111,37 +111,37 @@ const J = (function () {
 		const start = addDays(end, -(weeks - 1) * 7 - endDow);
 		const left = 30, gap = 3, cell = Math.max(7, Math.min(16, Math.floor((width - left) / weeks) - gap)), size = cell + gap;
 		const height = 18 + 7 * size;
-		let out = '', lastMonth = '';
-		for (let w = 0; w < weeks; w++) {
+		let svg = '', lastMonth = '';
+		for (let week = 0; week < weeks; week++) {
 			for (let r = 0; r < 7; r++) {
-				const d = addDays(start, w * 7 + r);
+				const d = addDays(start, week * 7 + r);
 				if (d > end) continue;
 				const e = byDate[d];
 				const cls = e ? `on rating-${Math.ceil(e.rating || 0)}` : 'no-entry';
-				out += `<rect class="${cls}" x="${left + w * size}" y="${18 + r * size}" width="${cell}" height="${cell}" rx="${Math.min(4, cell / 3)}"><title>${d}${e ? (e.rating ? ` · ${e.rating} of 5` : ' · written') : ''}</title></rect>`;
+				svg += `<rect class="${cls}" x="${left + week * size}" y="${18 + r * size}" width="${cell}" height="${cell}" rx="${Math.min(4, cell / 3)}"><title>${d}${e ? (e.rating ? ` · ${e.rating} of 5` : ' · written') : ''}</title></rect>`;
 			}
-			const first = addDays(start, w * 7), month = first.slice(0, 7);
+			const first = addDays(start, week * 7), month = first.slice(0, 7);
 			if (month !== lastMonth && first.slice(8) <= '07') {
-				out += `<text x="${left + w * size}" y="11">${new Date(first + 'T12:00').toLocaleDateString('en-CA', { month: 'short' })}</text>`;
+				svg += `<text x="${left + week * size}" y="11">${new Date(first + 'T12:00').toLocaleDateString('en-CA', { month: 'short' })}</text>`;
 				lastMonth = month;
 			}
 		}
 		const labels = [['Mon', 1], ['Wed', 3], ['Fri', 5]].map(([t, r]) => `<text x="0" y="${18 + r * size + cell - 2}">${t}</text>`).join('');
-		return `<svg width="${left + weeks * size}" height="${height}" role="img" aria-label="Days written in the last six months">${labels}${out}</svg>`;
+		return `<svg width="${left + weeks * size}" height="${height}" role="img" aria-label="Days written in the last six months">${labels}${svg}</svg>`;
 	}
 
 	// Each day's rating as a dot, with a line for the 7-day average
 	function chart(list, width) {
 		const height = 200, left = 30, right = 12, top = 12, bottom = 28;
-		const t0 = day(list[0].date), t1 = day(list[list.length - 1].date);
-		const x = d => t1 === t0 ? (left + width - right) / 2 : left + (day(d) - t0) / (t1 - t0) * (width - left - right);
+		const t0 = dayNumber(list[0].date), t1 = dayNumber(list[list.length - 1].date);
+		const x = d => t1 === t0 ? (left + width - right) / 2 : left + (dayNumber(d) - t0) / (t1 - t0) * (width - left - right);
 		const y = v => top + (5.3 - v) / 4.6 * (height - top - bottom);
 		const short = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
 		const grid = [1, 3, 5].map(v => `<line class="grid" x1="${left}" x2="${width - right}" y1="${y(v)}" y2="${y(v)}"/><text x="${left - 10}" y="${y(v) + 4}" text-anchor="end">${v}★</text>`).join('');
 		const dots = list.map(e => `<circle cx="${x(e.date)}" cy="${y(e.rating)}" r="${list.length > 60 ? 2 : 3.5}"><title>${short(e.date)}: ${e.rating} of 5</title></circle>`).join('');
 		const avg = list.map((e, i) => {
 			let sum = 0, n = 0;
-			for (let j = i; j >= 0 && day(e.date) - day(list[j].date) < 7; j--) { sum += list[j].rating; n++; }
+			for (let j = i; j >= 0 && dayNumber(e.date) - dayNumber(list[j].date) < 7; j--) { sum += list[j].rating; n++; }
 			return `${x(e.date)},${y(sum / n)}`;
 		});
 		const line = list.length > 1 ? `<polyline class="line" points="${avg.join(' ')}"/>` : '';
@@ -156,23 +156,23 @@ const J = (function () {
 		text = text.replace(/^\ufeff/, '');
 		const first = text.split(/\r?\n/, 1)[0];
 		const count = ch => first.split(ch).length;
-		const sep = [',', ';', '\t'].reduce((a, b) => count(b) > count(a) ? b : a);
+		const separator = [',', ';', '\t'].reduce((a, b) => count(b) > count(a) ? b : a);
 		const rows = [];
-		let row = [], cell = '', quoted = false;
+		let cells = [], cell = '', quoted = false;
 		for (let i = 0; i < text.length; i++) {
-			const c = text[i];
+			const char = text[i];
 			if (quoted) {
-				if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
-				else if (c === '"') quoted = false;
-				else cell += c;
-			} else if (c === '"' && cell === '') quoted = true;
-			else if (c === sep) { row.push(cell); cell = ''; }
-			else if (c === '\n' || c === '\r') {
-				if (c === '\r' && text[i + 1] === '\n') i++;
-				row.push(cell); rows.push(row); row = []; cell = '';
-			} else cell += c;
+				if (char === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+				else if (char === '"') quoted = false;
+				else cell += char;
+			} else if (char === '"' && cell === '') quoted = true;
+			else if (char === separator) { cells.push(cell); cell = ''; }
+			else if (char === '\n' || char === '\r') {
+				if (char === '\r' && text[i + 1] === '\n') i++;
+				cells.push(cell); rows.push(cells); cells = []; cell = '';
+			} else cell += char;
 		}
-		if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+		if (cell !== '' || cells.length) { cells.push(cell); rows.push(cells); }
 		return rows.filter(r => r.some(c => c.trim() !== ''));
 	}
 
@@ -197,15 +197,15 @@ const J = (function () {
 	function readCSV(text, today) {
 		const rows = parseCSV(text);
 		if (!rows.length) return { error: 'That file is empty.' };
-		const head = rows[0].map(h => h.trim().toLowerCase()), at = {};
+		const head = rows[0].map(h => h.trim().toLowerCase()), columnAt = {};
 		for (const k in NAMES) {  // the first name in each list wins, so Entry beats Notes
 			const name = NAMES[k].find(n => head.includes(n));
-			at[k] = name ? head.indexOf(name) : -1;
+			columnAt[k] = name ? head.indexOf(name) : -1;
 		}
-		if (at.date < 0 || at.text < 0) return { error: 'The first row needs column names, with at least Date and Entry. The Guide shows how.' };
-		const got = {}, notes = { noDate: 0, future: 0, empty: 0, emoji: 0, rating: 0, repeats: 0 };
+		if (columnAt.date < 0 || columnAt.text < 0) return { error: 'The first row needs column names, with at least Date and Entry. The Guide shows how.' };
+		const found = {}, notes = { noDate: 0, future: 0, empty: 0, emoji: 0, rating: 0, repeats: 0 };
 		for (const r of rows.slice(1)) {
-			const cell = k => at[k] < 0 ? '' : (r[at[k]] || '').trim();
+			const cell = k => columnAt[k] < 0 ? '' : (r[columnAt[k]] || '').trim();
 			const date = toDate(cell('date')), text = cell('text');
 			if (!date) { notes.noDate++; continue; }
 			if (date > today) { notes.future++; continue; }
@@ -213,12 +213,12 @@ const J = (function () {
 			const e = checkEmoji(cell('emoji')), rating = toRating(cell('rating'));
 			if (e.error) notes.emoji++;
 			if (rating === null) notes.rating++;
-			if (got[date]) notes.repeats++;
+			if (found[date]) notes.repeats++;
 			const lat = coord(cell('lat'), 90), lng = coord(cell('lng'), 180), both = lat !== '' && lng !== '';
-			got[date] = { date, text, title: cell('title'), emoji: e.emoji || '', rating: rating || 0, location: cell('location'), lat: both ? lat : '', lng: both ? lng : '' };
+			found[date] = { date, text, title: cell('title'), emoji: e.emoji || '', rating: rating || 0, location: cell('location'), lat: both ? lat : '', lng: both ? lng : '' };
 		}
-		return { entries: Object.values(got).sort((a, b) => a.date.localeCompare(b.date)), notes };
+		return { entries: Object.values(found).sort((a, b) => a.date.localeCompare(b.date)), notes };
 	}
 
-	return { TABLE, COLUMNS, day, addDays, words, checkEmoji, toRating, row, fromTable, newest, recentEmojis, places, streaks, memories, calendar, chart, readCSV };
+	return { TABLE, COLUMNS, dayNumber, addDays, words, checkEmoji, toRating, row, fromTable, newest, recentEmojis, places, streaks, memories, calendar, chart, readCSV };
 })();

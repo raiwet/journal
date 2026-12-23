@@ -1,12 +1,12 @@
 (function () {
 	const $ = id => document.getElementById(id);
-	const STORE = 'journal', SHEET = 'journal-sheet';  // its own Sheet, apart from the trackers
+	const STORAGE_KEY = 'journal', CONNECTION_KEY = 'journal-sheet';  // its own Sheet, apart from the trackers
 	const today = () => new Date().toLocaleDateString('en-CA');
 	const niceDate = (d, long) => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: long ? 'short' : undefined, month: 'short', day: 'numeric', year: d.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' });
 	const fullDate = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 	const uuid = () => crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 	const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-	const fit = box => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 4 + 'px'; };
+	const growToFit = box => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 4 + 'px'; };
 	// A star outline, with a left half that fills in for half stars
 	const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="star-half" d="M12 2.8L9.2 8.6 2.9 9.5l4.6 4.4-1.1 6.3L12 17.2z"/><path class="star-outline" d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
 	const starClass = (n, r) => n <= r ? 'full' : n - 0.5 === r ? 'half' : '';
@@ -21,51 +21,51 @@
 
 	// ── What's kept on this device ───────────────
 
-	let D;
-	try { D = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
-	D = Object.assign({ entries: {}, drafts: {}, queue: [], lastSync: 0 }, D || {});
+	let data;
+	try { data = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) {}
+	data = Object.assign({ entries: {}, drafts: {}, queue: [], lastSync: 0 }, data || {});
 	// What's saved has a version. When its shape changes, raise DATA_VERSION and upgrade older
-	// data here, one version at a time (if (D.v < 2) { …; D.v = 2; }), so nothing saved is lost.
+	// data here, one version at a time (if (data.v < 2) { …; data.v = 2; }), so nothing saved is lost.
 	const DATA_VERSION = 1;
-	if (!(D.v >= 1)) D.v = 1;  // saved before versions were added
-	if (D.v > DATA_VERSION) console.warn('Saved by a newer version of this tool; it may not all show here.');
-	let C = { url: '', key: '' };
-	try { C = Object.assign(C, JSON.parse(localStorage.getItem(SHEET))); } catch (e) {}
-	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(D)); return true; } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); return false; } };
-	const keepSheet = () => { try { localStorage.setItem(SHEET, JSON.stringify(C)); } catch (e) {} };
-	const queue = (op, later) => SY.queue(op, later);  // waits for the next sync (sync.js)
+	if (!(data.v >= 1)) data.v = 1;  // saved before versions were added
+	if (data.v > DATA_VERSION) console.warn('Saved by a newer version of this tool; it may not all show here.');
+	let connection = { url: '', key: '' };
+	try { connection = Object.assign(connection, JSON.parse(localStorage.getItem(CONNECTION_KEY))); } catch (e) {}
+	const keep = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); return true; } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); return false; } };
+	const keepConnection = () => { try { localStorage.setItem(CONNECTION_KEY, JSON.stringify(connection)); } catch (e) {} };
+	const queue = (op, later) => syncer.queue(op, later);  // waits for the next sync (sync.js)
 
 	// ── Syncing with the Sheet ───────────────────
 
-	const connected = () => SY.connected();  // to a Sheet, or a file
-	function toSheet(op) {
-		if (op.type === 'save') return D.entries[op.id] && { action: 'save', table: J.TABLE, headers: J.COLUMNS.map(c => c[0]), formats: J.COLUMNS.map(c => c[1]), rows: [J.row(D.entries[op.id])] };
-		if (op.type === 'delete') return { action: 'delete', table: J.TABLE, id: 'Entry ID', ids: [op.id] };
+	const connected = () => syncer.connected();  // to a Sheet, or a file
+	function changeToRows(op) {
+		if (op.type === 'save') return data.entries[op.id] && { action: 'save', table: Entries.TABLE, headers: Entries.COLUMNS.map(c => c[0]), formats: Entries.COLUMNS.map(c => c[1]), rows: [Entries.row(data.entries[op.id])] };
+		if (op.type === 'delete') return { action: 'delete', table: Entries.TABLE, id: 'Entry ID', ids: [op.id] };
 	}
 
 	// Saving and syncing are the shared sync.js: the Sheet, or a file on this computer. This says
-	// how changes become rows (toSheet) and how what comes back is merged in (apply).
-	const SY = ToolSync({
+	// how changes become rows (changeToRows) and how what comes back is merged in (apply).
+	const syncer = ToolSync({
 		tool: 'journal', name: 'Journal',
-		data: () => D, keep,
-		conn: { get: () => C },
-		toOps: toSheet,
-		pull: () => [J.TABLE],
+		data: () => data, keep,
+		conn: { get: () => connection },
+		toOps: changeToRows,
+		pull: () => [Entries.TABLE],
 		apply(tables) {
-			const fresh = J.fromTable(tables[J.TABLE]);
-			for (const op of D.queue) {
-				if (op.type === 'save' && D.entries[op.id]) fresh[op.id] = D.entries[op.id];
+			const fresh = Entries.fromTable(tables[Entries.TABLE]);
+			for (const op of data.queue) {
+				if (op.type === 'save' && data.entries[op.id]) fresh[op.id] = data.entries[op.id];
 				if (op.type === 'delete') delete fresh[op.id];
 			}
-			D.entries = fresh;
+			data.entries = fresh;
 		},
-		everything: () => Object.keys(D.entries).map(id => ({ type: 'save', id })),
+		everything: () => Object.keys(data.entries).map(id => ({ type: 'save', id })),
 		render: () => { renderAll(); },
 		shown: () => { showNudge(); },
 	});
-	const sync = () => SY.run();
+	const sync = () => syncer.run();
 
-	const showSync = () => SY.show();
+	const showSync = () => syncer.show();
 
 	// ── Views ────────────────────────────────────
 
@@ -74,7 +74,7 @@
 		for (const v of ['log', 'history', 'progress']) $('view-' + v).hidden = view() !== v;
 		renderAll();
 	}
-	function go(v) {
+	function showTab(v) {
 		document.querySelector(`[name=view][value=${v}]`).checked = true;
 		showView();
 	}
@@ -83,7 +83,7 @@
 	// Open a day on Write, ready to change
 	function edit(date) {
 		$('reader').close();
-		go('log');
+		showTab('log');
 		$('date').value = date;
 		say('');
 		loadDate(true);
@@ -93,62 +93,62 @@
 	// ── Log ──────────────────────────────────────
 	// One entry a day. What you type is kept as a draft on this device until you save.
 
-	let editing = null, emoji = '', rating = 0, touched = false, emojiError = '';
-	const onDate = d => J.newest(D.entries).find(e => e.date === d);
+	let editing = null, emoji = '', rating = 0, edited = false, emojiError = '';
+	const onDate = d => Entries.newest(data.entries).find(e => e.date === d);
 	// Messages pop up at the bottom for a few seconds, longer if there's more to read; a deletion offers Undo.
 	let toastTimer;
 	function say(text, undo) {
 		if (!text) return;  // nothing to say: let any message finish on its own
-		const t = $('toast');
+		const toast = $('toast');
 		clearTimeout(toastTimer);
 		$('toast-text').textContent = text;
 		$('toast-undo').hidden = !undo;
 		$('toast-undo').onclick = () => { hide(); undo(); };
 		// An open pop-up blocks taps outside it, so the toast goes inside the top one (or back under the page)
 		const host = [...document.querySelectorAll('dialog[open]')].pop() || $('toast-home');
-		if (t.parentElement !== host) { t.classList.remove('show'); host.append(t); }
-		requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('show')));
-		const hide = () => t.classList.remove('show');
+		if (toast.parentElement !== host) { toast.classList.remove('show'); host.append(toast); }
+		requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add('show')));
+		const hide = () => toast.classList.remove('show');
 		toastTimer = setTimeout(hide, Math.min(8000, (undo ? 6000 : 3000) + text.length * 30));
 	}
 	let lat = '', lng = '';  // set when you tap the pin, cleared if you type a different place
 	const form = () => ({ title: $('title').value, text: $('text').value, emoji, rating, location: $('location').value, lat, lng });
 	const same = (a, b) => a.title.trim() === b.title.trim() && a.text.trim() === b.text.trim() && a.emoji === b.emoji && (a.rating || 0) === (b.rating || 0) && (a.location || '').trim() === (b.location || '').trim() && String(a.lat ?? '') === String(b.lat ?? '');
-	const blank = { title: '', text: '', emoji: '', rating: 0, location: '', lat: '', lng: '' };
+	const BLANK_ENTRY = { title: '', text: '', emoji: '', rating: 0, location: '', lat: '', lng: '' };
 
 	// A day you've posted shows the post, unless you're editing it (or left unsaved edits)
-	let changing = false;
+	let dayChanged = false;
 	function loadDate(change) {
-		const d = $('date').value || today(), e = onDate(d), saved = e || blank, draft = D.drafts[d];
-		editing = e ? e.id : null;
-		touched = false;
-		const use = draft && !same(draft, saved) ? draft : saved;
-		if (draft && use === saved) { delete D.drafts[d]; keep(); }
-		changing = !!e && (change === true || use === draft);
-		$('posted').hidden = !e || changing;
-		$('form').hidden = !!e && !changing;
-		if (e) renderPosted(e);
-		$('title').value = use.title;
-		$('text').value = use.text;
-		emoji = use.emoji;
-		rating = use.rating || 0;
-		$('location').value = use.location || '';
-		lat = use.lat ?? '';
-		lng = use.lng ?? '';
+		const date = $('date').value || today(), entry = onDate(date), saved = entry || BLANK_ENTRY, draft = data.drafts[date];
+		editing = entry ? entry.id : null;
+		edited = false;
+		const shown = draft && !same(draft, saved) ? draft : saved;
+		if (draft && shown === saved) { delete data.drafts[date]; keep(); }
+		dayChanged = !!entry && (change === true || shown === draft);
+		$('posted').hidden = !entry || dayChanged;
+		$('entry-form').hidden = !!entry && !dayChanged;
+		if (entry) renderPosted(entry);
+		$('title').value = shown.title;
+		$('text').value = shown.text;
+		emoji = shown.emoji;
+		rating = shown.rating || 0;
+		$('location').value = shown.location || '';
+		lat = shown.lat ?? '';
+		lng = shown.lng ?? '';
 		$('locate-status').textContent = '';
 		renderPlaces();
 		$('own-emoji').value = '';
 		setEmojiError('');
 		renderEmojis();
 		renderStars();
-		requestAnimationFrame(() => fit($('text')));
+		requestAnimationFrame(() => growToFit($('text')));
 		countWords();
-		$('editing').hidden = !changing;
-		if (changing) $('editing-text').textContent = `Editing your entry from ${niceDate(d, true)}.`;
-		$('draft').hidden = use !== draft;
-		if (use === draft) $('draft-text').textContent = `Picked up your unsaved draft from ${new Date(draft.at).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`.replace('..', '.');
-		$('save').textContent = e ? 'Save changes' : 'Post';
-		$('cancel').hidden = $('delete-row').hidden = !e;
+		$('editing').hidden = !dayChanged;
+		if (dayChanged) $('editing-name').textContent = `Editing your entry from ${niceDate(date, true)}.`;
+		$('draft-notice').hidden = shown !== draft;
+		if (shown === draft) $('draft-text').textContent = `Picked up your unsaved draft from ${new Date(draft.at).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`.replace('..', '.');
+		$('save').textContent = entry ? 'Save changes' : 'Post';
+		$('cancel-edit').hidden = $('delete-row').hidden = !entry;
 		renderMemories();
 	}
 
@@ -161,10 +161,10 @@
 			...placeLine(e),
 			...(when ? [el('p', { className: 'posted-when muted', textContent: when })] : []));
 	}
-	$('edit').addEventListener('click', () => { say(''); loadDate(true); $('text').focus(); });
-	$('cancel').addEventListener('click', () => {
+	$('edit-posted').addEventListener('click', () => { say(''); loadDate(true); $('text').focus(); });
+	$('cancel-edit').addEventListener('click', () => {
 		clearTimeout(draftTimer);
-		delete D.drafts[$('date').value || today()];
+		delete data.drafts[$('date').value || today()];
 		keep();
 		$('draft-status').textContent = '';
 		say('');
@@ -174,23 +174,23 @@
 	// Keep a draft a moment after you stop typing
 	let draftTimer;
 	function changed() {
-		touched = true;
+		edited = true;
 		clearTimeout(draftTimer);
 		draftTimer = setTimeout(saveDraft, 400);
 	}
 	function saveDraft() {
-		const d = $('date').value || today(), now = form(), saved = onDate(d) || blank;
-		if (same(now, saved)) delete D.drafts[d];
-		else D.drafts[d] = Object.assign(now, { at: Date.now() });
-		if (keep()) $('draft-status').textContent = D.drafts[d] ? 'Draft kept on this device.' : '';
+		const d = $('date').value || today(), now = form(), saved = onDate(d) || BLANK_ENTRY;
+		if (same(now, saved)) delete data.drafts[d];
+		else data.drafts[d] = Object.assign(now, { at: Date.now() });
+		if (keep()) $('draft-status').textContent = data.drafts[d] ? 'Draft kept on this device.' : '';
 	}
-	const countWords = () => { const n = J.words($('text').value); $('words').textContent = n ? (n === 1 ? '1 word' : `${n} words`) : ''; };
+	const countWords = () => { const n = Entries.words($('text').value); $('word-count').textContent = n ? (n === 1 ? '1 word' : `${n} words`) : ''; };
 
 	$('title').addEventListener('input', changed);
-	$('text').addEventListener('input', () => { fit($('text')); countWords(); changed(); });
+	$('text').addEventListener('input', () => { growToFit($('text')); countWords(); changed(); });
 	$('date').addEventListener('change', () => { clearTimeout(draftTimer); say(''); $('draft-status').textContent = ''; loadDate(); });
-	$('discard').addEventListener('click', () => {  // discards a draft, back to what was posted (or blank)
-		delete D.drafts[$('date').value || today()];
+	$('discard-draft').addEventListener('click', () => {  // discards a draft, back to what was posted (or blank)
+		delete data.drafts[$('date').value || today()];
 		keep();
 		$('draft-status').textContent = '';
 		loadDate();
@@ -199,13 +199,13 @@
 
 	// Emoji: your last five, or one of your own in the dashed pill
 	function renderEmojis() {
-		const recent = J.recentEmojis(D.entries), own = emoji && !recent.includes(emoji);
+		const recent = Entries.recentEmojis(data.entries), own = emoji && !recent.includes(emoji);
 		$('emojis').replaceChildren(...recent.map(x => {
 			const input = el('input', { type: 'radio', name: 'emoji', value: x, checked: x === emoji });
 			input.setAttribute('aria-label', x);
 			return el('label', {}, input, el('span', { textContent: x }));
 		}));
-		$('own-radio').checked = !!own;
+		$('own-emoji-radio').checked = !!own;
 		if (own) $('own-emoji').value = emoji;
 	}
 	function setEmojiError(text) {
@@ -218,24 +218,24 @@
 		const input = e.target.closest('input[name=emoji]');
 		if (!input) return;
 		if (input.value === emoji) { input.checked = false; emoji = ''; }
-		else { emoji = input.value; $('own-emoji').value = ''; $('own-radio').checked = false; setEmojiError(''); }
+		else { emoji = input.value; $('own-emoji').value = ''; $('own-emoji-radio').checked = false; setEmojiError(''); }
 		changed();
 	});
 	$('own-emoji').addEventListener('input', () => {
-		const check = J.checkEmoji($('own-emoji').value);
+		const check = Entries.checkEmoji($('own-emoji').value);
 		document.querySelectorAll('[name=emoji]').forEach(r => { r.checked = false; });
-		if (check.error) { setEmojiError(check.error); $('own-radio').checked = false; emoji = ''; return changed(); }
+		if (check.error) { setEmojiError(check.error); $('own-emoji-radio').checked = false; emoji = ''; return changed(); }
 		setEmojiError('');
 		emoji = check.emoji;
 		const pill = document.querySelector(`#emojis input[value="${CSS.escape(emoji)}"]`);
-		if (pill) { pill.checked = true; $('own-emoji').value = ''; $('own-radio').checked = false; }
-		else $('own-radio').checked = !!emoji;
+		if (pill) { pill.checked = true; $('own-emoji').value = ''; $('own-emoji-radio').checked = false; }
+		else $('own-emoji-radio').checked = !!emoji;
 		changed();
 	});
 
 	// Location: type one, pick one you've used, or tap the pin to fill in where you are
 	function renderPlaces() {
-		$('places').replaceChildren(...J.places(D.entries).slice(0, 20).map(p => el('option', { value: p })));
+		$('places').replaceChildren(...Entries.places(data.entries).slice(0, 20).map(p => el('option', { value: p })));
 	}
 	let typedFrom = '';
 	$('location').addEventListener('focus', () => { typedFrom = $('location').value; });
@@ -306,31 +306,31 @@
 	$('save').addEventListener('click', () => {
 		if (emojiError) { say('Fix the emoji first, or clear it.'); $('own-emoji').focus(); return; }
 		if (!$('text').value.trim()) { say('Write something first.'); $('text').focus(); return; }
-		const d = $('date').value || today(), old = editing && D.entries[editing], now = new Date().toISOString();
+		const d = $('date').value || today(), before = editing && data.entries[editing], now = new Date().toISOString();
 		const place = $('location').value.trim();
-		const entry = { id: editing || uuid(), date: d, title: $('title').value.trim(), text: $('text').value.trim(), emoji, rating, location: place, lat: place ? lat : '', lng: place ? lng : '', logged: old ? old.logged : now, updated: now };
+		const entry = { id: editing || uuid(), date: d, title: $('title').value.trim(), text: $('text').value.trim(), emoji, rating, location: place, lat: place ? lat : '', lng: place ? lng : '', logged: before ? before.logged : now, updated: now };
 		clearTimeout(draftTimer);
 		const same = (a, b) => ['date', 'title', 'text', 'emoji', 'rating', 'location'].every(k => String(a[k] ?? '') === String(b[k] ?? ''));
-		if (old && same(old, entry)) { delete D.drafts[d]; keep(); $('draft-status').textContent = ''; loadDate(); return; }  // nothing changed
-		D.entries[entry.id] = entry;
-		delete D.drafts[d];
+		if (before && same(before, entry)) { delete data.drafts[d]; keep(); $('draft-status').textContent = ''; loadDate(); return; }  // nothing changed
+		data.entries[entry.id] = entry;
+		delete data.drafts[d];
 		queue({ type: 'save', id: entry.id });
 		$('draft-status').textContent = '';
-		say(old ? 'Changes saved.' : 'Posted.');
+		say(before ? 'Changes saved.' : 'Posted.');
 		loadDate();
 		sync();
 	});
 	$('delete').addEventListener('click', () => {
-		const e = D.entries[editing];
-		if (!e) return;
-		delete D.entries[e.id];
-		delete D.drafts[e.date];
-		queue({ type: 'delete', id: e.id });
+		const entry = data.entries[editing];
+		if (!entry) return;
+		delete data.entries[entry.id];
+		delete data.drafts[entry.date];
+		queue({ type: 'delete', id: entry.id });
 		loadDate();
 		sync();
-		say(`Deleted your entry from ${niceDate(e.date, true)}.`, () => {
-			D.entries[e.id] = e;
-			queue({ type: 'save', id: e.id });
+		say(`Deleted your entry from ${niceDate(entry.date, true)}.`, () => {
+			data.entries[entry.id] = entry;
+			queue({ type: 'save', id: entry.id });
 			loadDate();
 			renderAll();
 			sync();
@@ -340,14 +340,14 @@
 
 	// On this day
 	function renderMemories() {
-		const list = J.memories(D.entries, $('date').value || today()).slice(0, 4);
+		const list = Entries.memories(data.entries, $('date').value || today()).slice(0, 4);
 		$('memories').hidden = !list.length;
 		$('memory-list').replaceChildren(...list.map(({ e, label }) => {
 			const b = el('button', { type: 'button', className: 'memory' },
 				el('span', { className: 'muted', textContent: `${label} · ${niceDate(e.date, true)}` }),
 				...(e.emoji || e.title ? [el('b', { textContent: [e.emoji, e.title].filter(Boolean).join(' ') })] : e.rating ? [starRow(e.rating)] : []),
 				el('span', { className: 'memory-text', textContent: e.text }));
-			b.addEventListener('click', () => read(e));
+			b.addEventListener('click', () => openReader(e));
 			return b;
 		}));
 	}
@@ -355,39 +355,39 @@
 	// ── Reading one entry ────────────────────────
 
 	let randomMode = false;
-	function read(e, random) {
+	function openReader(entry, random) {
 		randomMode = !!random;
-		$('reader-title').textContent = niceDate(e.date, true);
+		$('reader-title').textContent = niceDate(entry.date, true);
 		$('reader-body').replaceChildren(
-			...(e.emoji || e.rating ? [el('p', { className: 'reader-top' }, ...(e.emoji ? [el('span', { className: 'big-emoji', textContent: e.emoji })] : []), ...(e.rating ? [starRow(e.rating)] : []))] : []),
-			...(e.title ? [el('h3', { className: 'reader-heading', textContent: e.title })] : []),
-			el('p', { className: 'reader-text', textContent: e.text }),
-			...placeLine(e),
-			el('p', { className: 'muted', textContent: fullDate(e.date) }));
-		$('reader-edit').onclick = () => edit(e.date);
+			...(entry.emoji || entry.rating ? [el('p', { className: 'reader-top' }, ...(entry.emoji ? [el('span', { className: 'big-emoji', textContent: entry.emoji })] : []), ...(entry.rating ? [starRow(entry.rating)] : []))] : []),
+			...(entry.title ? [el('h3', { className: 'reader-heading', textContent: entry.title })] : []),
+			el('p', { className: 'reader-text', textContent: entry.text }),
+			...placeLine(entry),
+			el('p', { className: 'muted', textContent: fullDate(entry.date) }));
+		$('reader-edit').onclick = () => edit(entry.date);
 		$('reader-another').hidden = !randomMode;
 		if (!$('reader').open) $('reader').showModal();
 		$('reader').querySelector('.dialog-body').scrollTop = 0;
 	}
-	function random() {
-		const list = J.newest(D.entries);
+	function openRandom() {
+		const list = Entries.newest(data.entries);
 		if (!list.length) return;
 		const current = $('reader').open && randomMode ? $('reader-title').textContent : '';
 		let pick, tries = 0;
 		do { pick = list[Math.floor(Math.random() * list.length)]; } while (list.length > 1 && niceDate(pick.date, true) === current && ++tries < 10);
-		read(pick, true);
+		openReader(pick, true);
 	}
-	$('random').addEventListener('click', random);
-	$('reader-another').addEventListener('click', random);
+	$('random-entry').addEventListener('click', openRandom);
+	$('reader-another').addEventListener('click', openRandom);
 
 	// ── History ──────────────────────────────────
 
-	let count = 30;
+	let shownCount = 30;
 	const monthName = m => new Date(m + '-15T12:00').toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
 	function matches() {
 		const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
 		const pick = $('filter-emoji').value, least = Number($('filter-rating').value);
-		return J.newest(D.entries).filter(e => {
+		return Entries.newest(data.entries).filter(e => {
 			if (pick && e.emoji !== pick) return false;
 			if (least && e.rating < least) return false;
 			const hay = (e.title + ' ' + e.text + ' ' + (e.location || '')).toLowerCase();
@@ -397,106 +397,106 @@
 
 	function renderFilters() {
 		const used = {};
-		for (const e of Object.values(D.entries)) if (e.emoji) used[e.emoji] = (used[e.emoji] || 0) + 1;
+		for (const e of Object.values(data.entries)) if (e.emoji) used[e.emoji] = (used[e.emoji] || 0) + 1;
 		const pick = $('filter-emoji').value;
 		$('filter-emoji').replaceChildren(el('option', { value: '', textContent: 'Any emoji' }),
 			...Object.keys(used).sort((a, b) => used[b] - used[a]).map(x => el('option', { value: x, textContent: `${x}  ${used[x]}`, selected: x === pick })));
 		const months = {};
-		for (const e of Object.values(D.entries)) months[e.date.slice(0, 7)] = (months[e.date.slice(0, 7)] || 0) + 1;
-		$('jump').replaceChildren(el('option', { value: '', textContent: 'Go to a month' }),
+		for (const e of Object.values(data.entries)) months[e.date.slice(0, 7)] = (months[e.date.slice(0, 7)] || 0) + 1;
+		$('jump-to-month').replaceChildren(el('option', { value: '', textContent: 'Go to a month' }),
 			...Object.keys(months).sort().reverse().map(m => el('option', { value: m, textContent: `${monthName(m)} (${months[m]})` })));
-		$('jump').disabled = !Object.keys(months).length;
+		$('jump-to-month').disabled = !Object.keys(months).length;
 	}
 
 	function renderHistory() {
 		renderFilters();
 		const list = matches(), filtering = $('search').value.trim() || $('filter-emoji').value || $('filter-rating').value;
 		$('found').textContent = filtering ? (list.length === 1 ? '1 entry' : `${list.length} entries`) : '';
-		$('random').disabled = !Object.keys(D.entries).length;
-		const shown = list.slice(0, count), out = [];
+		$('random-entry').disabled = !Object.keys(data.entries).length;
+		const shown = list.slice(0, shownCount), rows = [];
 		let month = '';
-		for (const e of shown) {
-			if (e.date.slice(0, 7) !== month) {
-				month = e.date.slice(0, 7);
-				out.push(el('h2', { className: 'month-name', id: 'month-' + month, textContent: monthName(month) }));
+		for (const entry of shown) {
+			if (entry.date.slice(0, 7) !== month) {
+				month = entry.date.slice(0, 7);
+				rows.push(el('h2', { className: 'month-name', id: 'month-' + month, textContent: monthName(month) }));
 			}
 			const button = el('button', { type: 'button', className: 'icon-btn', innerHTML: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>' });
-			button.setAttribute('aria-label', `Edit ${niceDate(e.date)}`);
-			button.addEventListener('click', () => edit(e.date));
-			out.push(el('article', { className: 'journal-entry' },
+			button.setAttribute('aria-label', `Edit ${niceDate(entry.date)}`);
+			button.addEventListener('click', () => edit(entry.date));
+			rows.push(el('article', { className: 'journal-entry' },
 				el('div', { className: 'journal-entry-head' },
 					el('div', {},
-						el('span', { className: 'muted', textContent: niceDate(e.date, true) }),
-						...(e.emoji ? [el('span', { className: 'journal-entry-emoji', textContent: e.emoji })] : []),
-						...(e.rating ? [starRow(e.rating)] : [])),
+						el('span', { className: 'muted', textContent: niceDate(entry.date, true) }),
+						...(entry.emoji ? [el('span', { className: 'journal-entry-emoji', textContent: entry.emoji })] : []),
+						...(entry.rating ? [starRow(entry.rating)] : [])),
 					button),
-				...(e.title ? [el('b', { className: 'journal-entry-title', textContent: e.title })] : []),
-				el('p', { textContent: e.text }),
-				...placeLine(e)));
+				...(entry.title ? [el('b', { className: 'journal-entry-title', textContent: entry.title })] : []),
+				el('p', { textContent: entry.text }),
+				...placeLine(entry)));
 		}
-		$('history').replaceChildren(...(out.length ? out : [el('p', { className: 'muted', textContent: Object.keys(D.entries).length ? 'Nothing matches.' : 'Nothing written yet.' })]));
-		$('more-history').hidden = list.length <= count;
+		$('history').replaceChildren(...(rows.length ? rows : [el('p', { className: 'muted', textContent: Object.keys(data.entries).length ? 'Nothing matches.' : 'Nothing written yet.' })]));
+		$('more-history').hidden = list.length <= shownCount;
 	}
 	let searchTimer;
-	$('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { count = 30; renderHistory(); }, 150); });
-	for (const id of ['filter-emoji', 'filter-rating']) $(id).addEventListener('change', () => { count = 30; renderHistory(); });
-	$('more-history').addEventListener('click', () => { count += 30; renderHistory(); });
-	$('jump').addEventListener('change', () => {
-		const m = $('jump').value;
-		if (!m) return;
+	$('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { shownCount = 30; renderHistory(); }, 150); });
+	for (const id of ['filter-emoji', 'filter-rating']) $(id).addEventListener('change', () => { shownCount = 30; renderHistory(); });
+	$('more-history').addEventListener('click', () => { shownCount += 30; renderHistory(); });
+	$('jump-to-month').addEventListener('change', () => {
+		const month = $('jump-to-month').value;
+		if (!month) return;
 		$('search').value = '';
 		$('filter-emoji').value = $('filter-rating').value = '';
-		const list = matches(), at = list.findIndex(e => e.date.slice(0, 7) === m);
-		count = Math.max(count, at + 30);
+		const list = matches(), at = list.findIndex(e => e.date.slice(0, 7) === month);
+		shownCount = Math.max(shownCount, at + 30);
 		renderHistory();
-		$('jump').value = '';
-		const head = $('month-' + m);
+		$('jump-to-month').value = '';
+		const head = $('month-' + month);
 		if (head) head.scrollIntoView({ behavior: 'smooth' });
 	});
 
 	// ── Progress ─────────────────────────────────
 
 	function renderProgress() {
-		const all = J.newest(D.entries).reverse();
-		if (!all.length) {
-			$('calendar').replaceChildren(el('p', { className: 'muted', textContent: 'Write your first entry to see your progress here.' }));
+		const entries = Entries.newest(data.entries).reverse();
+		if (!entries.length) {
+			$('year-calendar').replaceChildren(el('p', { className: 'muted', textContent: 'Write your first entry to see your progress here.' }));
 			for (const id of ['stats', 'chart', 'top-emojis']) $(id).replaceChildren();
-			$('chart-box').hidden = $('emoji-box').hidden = $('place-box').hidden = true;
+			$('chart-box').hidden = $('top-emojis-box').hidden = $('top-places-box').hidden = true;
 			return;
 		}
-		const t = today(), width = $('calendar').clientWidth || 600;
-		$('calendar').innerHTML = J.calendar(D.entries, t, width);  // only dates and numbers go in
+		const now = today(), width = $('year-calendar').clientWidth || 600;
+		$('year-calendar').innerHTML = Entries.calendar(data.entries, now, width);  // only dates and numbers go in
 
-		const s = J.streaks(D.entries, t), year = t.slice(0, 4), days = new Set(all.map(e => e.date));
-		const thisYear = [...days].filter(d => d.startsWith(year)).length, sofar = J.day(t) - J.day(year + '-01-01') + 1;
-		const rated = all.filter(e => e.rating && J.day(t) - J.day(e.date) < 30);
-		const totalWords = all.reduce((n, e) => n + J.words(e.text), 0);
+		const streaks = Entries.streaks(data.entries, now), year = now.slice(0, 4), days = new Set(entries.map(e => e.date));
+		const thisYear = [...days].filter(d => d.startsWith(year)).length, sofar = Entries.dayNumber(now) - Entries.dayNumber(year + '-01-01') + 1;
+		const rated = entries.filter(e => e.rating && Entries.dayNumber(now) - Entries.dayNumber(e.date) < 30);
+		const totalWords = entries.reduce((n, e) => n + Entries.words(e.text), 0);
 		const stat = (title, value, sub) => el('div', {}, el('dt', { textContent: title }), el('dd', { textContent: value }), el('span', { className: 'muted', textContent: sub }));
 		const plural = (n, one, many) => `${n.toLocaleString('en-CA')} ${n === 1 ? one : many}`;
 		$('stats').replaceChildren(
-			stat('Streak', plural(s.current, 'day', 'days'), s.current ? 'in a row' : 'Write today to start one'),
-			stat('Longest streak', plural(s.longest, 'day', 'days'), 'in a row'),
+			stat('Streak', plural(streaks.current, 'day', 'days'), streaks.current ? 'in a row' : 'Write today to start one'),
+			stat('Longest streak', plural(streaks.longest, 'day', 'days'), 'in a row'),
 			stat('This year', plural(thisYear, 'day', 'days'), `of ${sofar} so far`),
-			stat('Entries', plural(days.size, 'day', 'days'), `since ${niceDate(all[0].date)}`),
+			stat('Entries', plural(days.size, 'day', 'days'), `since ${niceDate(entries[0].date)}`),
 			stat('Average rating', rated.length ? `${(rated.reduce((n, e) => n + e.rating, 0) / rated.length).toFixed(1)} of 5` : 'None yet', 'last 30 days'),
 			stat('Words', totalWords.toLocaleString('en-CA'), `about ${Math.round(totalWords / days.size)} a day`),
 		);
 
-		const range = document.querySelector('[name=range]:checked').value, from = range === 'all' ? '' : J.addDays(t, -Number(range));
-		const ratings = all.filter(e => e.rating && e.date >= from);
+		const range = document.querySelector('[name=range]:checked').value, from = range === 'all' ? '' : Entries.addDays(now, -Number(range));
+		const ratings = entries.filter(e => e.rating && e.date >= from);
 		$('chart-box').hidden = false;
-		if (ratings.length) $('chart').innerHTML = J.chart(ratings, $('chart').clientWidth || 600);
+		if (ratings.length) $('chart').innerHTML = Entries.chart(ratings, $('chart').clientWidth || 600);
 		else $('chart').replaceChildren(el('p', { className: 'muted', textContent: 'No ratings in this time yet.' }));
 
 		const used = {};
-		for (const e of all) if (e.emoji) used[e.emoji] = (used[e.emoji] || 0) + 1;
+		for (const e of entries) if (e.emoji) used[e.emoji] = (used[e.emoji] || 0) + 1;
 		const top = Object.keys(used).sort((a, b) => used[b] - used[a]).slice(0, 10);
 		const where = {};
-		for (const e of all) if (e.location) where[e.location] = (where[e.location] || 0) + 1;
+		for (const e of entries) if (e.location) where[e.location] = (where[e.location] || 0) + 1;
 		const spots = Object.keys(where).sort((a, b) => where[b] - where[a]).slice(0, 8);
-		$('place-box').hidden = !spots.length;
+		$('top-places-box').hidden = !spots.length;
 		$('top-places').replaceChildren(...spots.map(x => el('li', {}, el('span', { textContent: x }), el('span', { className: 'muted', textContent: where[x] }))));
-		$('emoji-box').hidden = !top.length;
+		$('top-emojis-box').hidden = !top.length;
 		$('top-emojis').replaceChildren(...top.map(x => el('li', {}, el('span', { className: 'journal-entry-emoji', textContent: x }), el('span', { textContent: used[x] }))));
 	}
 	document.querySelectorAll('[name=range]').forEach(r => r.addEventListener('change', renderProgress));
@@ -529,23 +529,23 @@
 
 	// iPhone: keep pop-ups above the keyboard, and their header (with Done) in view
 	(function () {
-		const vv = window.visualViewport;
-		if (vv) {
+		const viewport = window.visualViewport;
+		if (viewport) {
 			// With the keyboard up, Safari shifts the page; an open pop-up is placed in what's actually
 			// on screen, above the keyboard, so the box you're typing in stays visible
-			const fit = () => {
-				document.documentElement.style.setProperty('--vh', vv.height + 'px');
-				const keyboard = vv.height < innerHeight - 80;
+			const fitDialogs = () => {
+				document.documentElement.style.setProperty('--vh', viewport.height + 'px');
+				const keyboard = viewport.height < innerHeight - 80;
 				document.querySelectorAll('dialog[open]').forEach(d => {
-					if (keyboard) Object.assign(d.style, { top: vv.offsetTop + 8 + 'px', bottom: 'auto', margin: '0 auto', maxHeight: vv.height - 16 + 'px' });
+					if (keyboard) Object.assign(d.style, { top: viewport.offsetTop + 8 + 'px', bottom: 'auto', margin: '0 auto', maxHeight: viewport.height - 16 + 'px' });
 					else Object.assign(d.style, { top: '', bottom: '', margin: '', maxHeight: '' });
 					const f = d.querySelector(':focus');
 					if (keyboard && f && f.matches('input, textarea, select')) { d.scrollTop = 0; f.scrollIntoView({ block: 'nearest' }); }
 				});
 			};
-			vv.addEventListener('resize', fit);
-			vv.addEventListener('scroll', fit);
-			fit();
+			viewport.addEventListener('resize', fitDialogs);
+			viewport.addEventListener('scroll', fitDialogs);
+			fitDialogs();
 		}
 		document.querySelectorAll('dialog').forEach(d => {
 			d.addEventListener('scroll', () => { if (d.scrollTop) d.scrollTop = 0; });
@@ -571,20 +571,20 @@
 
 	let editingSheet = false;
 	function showConnection(message) {
-		const on = SY.sheetOn(), locked = on && !editingSheet;  // the Sheet itself, whichever place is chosen
-		for (const id of ['url', 'key']) { $(id).readOnly = locked; $(id).classList.toggle('locked', locked); }
+		const connected = syncer.sheetOn(), locked = connected && !editingSheet;  // the Sheet itself, whichever place is chosen
+		for (const id of ['sheet-url', 'sheet-key']) { $(id).readOnly = locked; $(id).classList.toggle('locked', locked); }
 		$('connect').disabled = locked;
-		$('edit-sheet').disabled = !on;
+		$('edit-sheet').disabled = !connected;
 		$('edit-sheet').textContent = editingSheet ? 'Cancel' : 'Edit';
-		$('disconnect').hidden = !(on && editingSheet);
-		$('sheet-state').className = 'sheet-state' + (on ? ' on' : '') + (on && SY.problem && SY.problem !== 'offline' ? ' trouble' : '');
-		$('sheet-state-text').textContent = !on ? 'Not connected' : SY.problem === 'key' ? 'Key not accepted' : SY.problem && SY.problem !== 'offline' ? 'Connected, but not syncing' : SY.problem === 'offline' ? 'Connected, offline for now' : 'Sync is on';
-		$('connect-status').textContent = message !== undefined ? message : on ? $('sync-status').textContent : 'Paste in the address and key from setting up sync, then tap Save. The Guide shows how.';
+		$('disconnect').hidden = !(connected && editingSheet);
+		$('sheet-state').className = 'sheet-state' + (connected ? ' on' : '') + (connected && syncer.problem && syncer.problem !== 'offline' ? ' trouble' : '');
+		$('sheet-state-text').textContent = !connected ? 'Not connected' : syncer.problem === 'key' ? 'Key not accepted' : syncer.problem && syncer.problem !== 'offline' ? 'Connected, but not syncing' : syncer.problem === 'offline' ? 'Connected, offline for now' : 'Sync is on';
+		$('connect-status').textContent = message !== undefined ? message : connected ? $('sync-status').textContent : 'Paste in the address and key from setting up sync, then tap Save. The Guide shows how.';
 	}
 	function fillConnection() {
-		const c = C;
-		$('url').value = c.url;
-		$('key').value = c.key;
+		const c = connection;
+		$('sheet-url').value = c.url;
+		$('sheet-key').value = c.key;
 		editingSheet = false;
 		showConnection();
 	}
@@ -599,28 +599,28 @@
 		if (editingSheet) return fillConnection();  // Cancel puts back what was there
 		editingSheet = true;
 		showConnection('Change the address or key, then tap Save.');
-		$('url').focus();
+		$('sheet-url').focus();
 	});
 	$('connect').addEventListener('click', async () => {
-		const url = $('url').value.trim(), key = $('key').value.trim();
+		const url = $('sheet-url').value.trim(), key = $('sheet-key').value.trim();
 		if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
 			showConnection('That address doesn\u2019t look right. It starts with https://script.google.com/macros/s/ and ends with /exec.');
 			return;
 		}
 		if (!key) { showConnection('Paste in the key too.'); return; }
 		showConnection('Checking the Sheet…');
-		if (!(await SY.checkSheet(url, key))) return showConnection('Not connected. Nothing was changed in that Sheet.');  // another tracker's Sheet, and you said no
-		C = { url, key };
-		keepSheet();
+		if (!(await syncer.checkSheet(url, key))) return showConnection('Not connected. Nothing was changed in that Sheet.');  // another tracker's Sheet, and you said no
+		connection = { url, key };
+		keepConnection();
 		editingSheet = false;
 		showConnection('Connecting…');
 		await sync();
-		showConnection(SY.problem ? $('sync-status').textContent : 'Connected. Your entries are syncing.');
+		showConnection(syncer.problem ? $('sync-status').textContent : 'Connected. Your entries are syncing.');
 	});
 	$('disconnect').addEventListener('click', () => {
-		C = { url: '', key: '' };
-		keepSheet();
-		SY.problem = '';
+		connection = { url: '', key: '' };
+		keepConnection();
+		syncer.problem = '';
 		fillConnection();
 		showConnection('Sync is off on this device. Your entries stay here, and in what was already synced.');
 		showSync();
@@ -642,7 +642,7 @@
 
 	$('export').addEventListener('click', () => {
 		const cell = v => /[",\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
-		const lines = [J.COLUMNS.map(c => c[0])].concat(J.newest(D.entries).reverse().map(J.row));
+		const lines = [Entries.COLUMNS.map(c => c[0])].concat(Entries.newest(data.entries).reverse().map(Entries.row));
 		const link = el('a', { href: URL.createObjectURL(new Blob(['\ufeff' + lines.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), download: `journal-${today()}.csv` });
 		link.click();
 		setTimeout(() => URL.revokeObjectURL(link.href), 60000);
@@ -658,7 +658,7 @@
 		if (file.size > 20e6) return showImport('That file is too big to import.');
 		const reader = new FileReader();
 		reader.onload = () => {
-			const got = J.readCSV(String(reader.result), today());
+			const got = Entries.readCSV(String(reader.result), today());
 			if (got.error) return showImport(got.error);
 			if (!got.entries.length) return showImport('Nothing to import. ' + skipped(got.notes));
 			const overlap = got.entries.filter(e => onDate(e.date)).length;
@@ -671,16 +671,16 @@
 		reader.readAsText(file);
 	}
 
-	function skipped(n) {
+	function skipped(counts) {
 		const bits = [];
-		if (n.noDate) bits.push(`${n.noDate} without a date I could read`);
-		if (n.empty) bits.push(`${n.empty} with no entry`);
-		if (n.future) bits.push(`${n.future} dated in the future`);
+		if (counts.noDate) bits.push(`${counts.noDate} without a date I could read`);
+		if (counts.empty) bits.push(`${counts.empty} with no entry`);
+		if (counts.future) bits.push(`${counts.future} dated in the future`);
 		const out = [];
 		if (bits.length) out.push(`Skipping ${bits.join(', ')}.`);
-		if (n.repeats) out.push(`${n.repeats} ${n.repeats === 1 ? 'day was' : 'days were'} in the file more than once, so the last one is used.`);
-		if (n.emoji) out.push(`${n.emoji} ${n.emoji === 1 ? 'emoji wasn\u2019t' : 'emojis weren\u2019t'} one emoji, so ${n.emoji === 1 ? 'it\u2019s' : 'they\u2019re'} left off.`);
-		if (n.rating) out.push(`${n.rating} ${n.rating === 1 ? 'rating wasn\u2019t' : 'ratings weren\u2019t'} 0 to 5, so ${n.rating === 1 ? 'it\u2019s' : 'they\u2019re'} left off.`);
+		if (counts.repeats) out.push(`${counts.repeats} ${counts.repeats === 1 ? 'day was' : 'days were'} in the file more than once, so the last one is used.`);
+		if (counts.emoji) out.push(`${counts.emoji} ${counts.emoji === 1 ? 'emoji wasn\u2019t' : 'emojis weren\u2019t'} one emoji, so ${counts.emoji === 1 ? 'it\u2019s' : 'they\u2019re'} left off.`);
+		if (counts.rating) out.push(`${counts.rating} ${counts.rating === 1 ? 'rating wasn\u2019t' : 'ratings weren\u2019t'} 0 to 5, so ${counts.rating === 1 ? 'it\u2019s' : 'they\u2019re'} left off.`);
 		return out.join(' ');
 	}
 
@@ -693,7 +693,7 @@
 		$('import-skip').hidden = !overlap;
 		$('import-cancel').textContent = overlap === undefined ? 'Done' : 'Cancel';
 		if (overlap === undefined) pending = null;
-		if (!$('importer').open) $('importer').showModal();
+		if (!$('import-dialog').open) $('import-dialog').showModal();
 	}
 
 	function runImport(replace) {
@@ -704,7 +704,7 @@
 			const old = onDate(e.date);
 			if (old && !replace) { kept++; continue; }
 			const entry = Object.assign({ id: old ? old.id : uuid(), logged: old ? old.logged : now, updated: now }, e);
-			D.entries[entry.id] = entry;
+			data.entries[entry.id] = entry;
 			queue({ type: 'save', id: entry.id }, true);
 			old ? replaced++ : added++;
 		}
@@ -714,13 +714,13 @@
 		if (replaced) bits.push(`${replaced.toLocaleString('en-CA')} replaced what you'd written.`);
 		if (kept) bits.push(`Kept what you'd already written for ${kept.toLocaleString('en-CA')} ${kept === 1 ? 'day' : 'days'}.`);
 		showImport(bits.join(' '), connected() ? 'They\u2019re syncing now.' : 'They\u2019re on this device. Turn on sync in Settings to have them on your other devices too.');
-		touched = false;
+		edited = false;
 		renderAll();
 		sync();
 	}
 	$('import-go').addEventListener('click', () => runImport(true));
 	$('import-skip').addEventListener('click', () => runImport(false));
-	$('import-cancel').addEventListener('click', () => { pending = null; $('importer').close(); });
+	$('import-cancel').addEventListener('click', () => { pending = null; $('import-dialog').close(); });
 	$('import-pick').addEventListener('click', () => $('import-file').click());
 	$('import-file').addEventListener('change', () => { importFile($('import-file').files[0]); $('import-file').value = ''; });
 
@@ -732,15 +732,15 @@
 		e.preventDefault();
 		drags++;
 		document.querySelectorAll('dialog[open]').forEach(d => d.close());  // pop-ups would cover the drop area
-		$('drop').hidden = false;
+		$('drop-zone').hidden = false;
 	});
 	addEventListener('dragover', e => { if (hasFile(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
-	addEventListener('dragleave', e => { if (!hasFile(e)) return; if (--drags <= 0) { drags = 0; $('drop').hidden = true; } });
+	addEventListener('dragleave', e => { if (!hasFile(e)) return; if (--drags <= 0) { drags = 0; $('drop-zone').hidden = true; } });
 	addEventListener('drop', e => {
 		if (!hasFile(e)) return;
 		e.preventDefault();
 		drags = 0;
-		$('drop').hidden = true;
+		$('drop-zone').hidden = true;
 		$('settings').close();
 		importFile(e.dataTransfer.files[0]);
 	});
@@ -748,7 +748,7 @@
 	// ── Starting up ──────────────────────────────
 
 	function renderAll() {
-		if (view() === 'log') { if (touched) { renderEmojis(); renderMemories(); } else loadDate(changing); }  // never wipe what you're typing
+		if (view() === 'log') { if (edited) { renderEmojis(); renderMemories(); } else loadDate(dayChanged); }  // never wipe what you're typing
 		if (view() === 'history') renderHistory();
 		if (view() === 'progress') renderProgress();
 	}
@@ -759,10 +759,10 @@
 	showSync();
 	sync();
 	addEventListener('online', sync);
-	addEventListener('pagehide', () => { if (touched) { clearTimeout(draftTimer); saveDraft(); } });
+	addEventListener('pagehide', () => { if (edited) { clearTimeout(draftTimer); saveDraft(); } });
 	document.addEventListener('visibilitychange', () => {
-		if (document.hidden) { if (touched) { clearTimeout(draftTimer); saveDraft(); } return; }
+		if (document.hidden) { if (edited) { clearTimeout(draftTimer); saveDraft(); } return; }
 		if ($('date').max !== today()) $('date').max = today();
-		if (Date.now() - D.lastSync > 60000) sync();
+		if (Date.now() - data.lastSync > 60000) sync();
 	});
 })();
