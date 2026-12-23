@@ -3,7 +3,7 @@
 	Journal: raiwet.ca/journal/
 	One entry a day with an optional title, emoji and rating, in the spirit of
 	Matthew Dicks' Homework for Life. Saves on the device first, then to its own
-	Google Sheet (/assets/js/projects/2026-12/sheet-script.gs), in a tab called "Journal".
+	Google Sheet (/assets/js/projects/2026-12b/sheet-script.gs), in a tab called "Journal".
 -->
 <html lang="en">
 	<head>
@@ -31,22 +31,23 @@
 		<link rel="apple-touch-icon" href="icon.png">
 		<link rel="manifest" href="manifest.webmanifest">  <!-- installable as an app -->
 		<meta name="theme-color" content="#0e7c86">
-		<link rel="stylesheet" href="/assets/css/projects/2026-12/scroll.css">
-		<link rel="stylesheet" href="/assets/css/projects/2026-12/tool.css">
+		<link rel="stylesheet" href="/assets/css/projects/2026-12b/scroll.css">
+		<link rel="stylesheet" href="/assets/css/projects/2026-12b/tool.css">
+		<link rel="stylesheet" href="/assets/css/projects/2026-12b/popup.css">
 		<link rel="stylesheet" href="style.css">
-		<script src="/assets/js/projects/2026-12/store.js"></script>  <!-- a second copy of what's saved on this device -->
-		<script src="/assets/js/projects/2026-12/safety.js" data-keys="journal journal-sheet" data-name="Journal"></script>  <!-- backups, earlier copies, and warnings when something isn't saved -->
-		<script src="/assets/js/projects/2026-12/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
-		<script src="/assets/js/projects/2026-12/remember.js" data-remember="view range"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
-		<script src="/assets/js/projects/2026-12/guide.js" defer></script>  <!-- the Guide: contents on the left, topics on the right -->
-		<script src="/assets/js/projects/2026-12/install.js" defer></script>  <!-- works offline, and can be installed -->
-		<script src="/assets/js/projects/2026-12/pin.js" defer></script>  <!-- the tab bar stays at the top while scrolling -->
-		<script src="/assets/js/projects/2026-12/copy.js" defer></script>  <!-- copy buttons in boxes marked data-copy -->
+		<script src="/assets/js/projects/2026-12b/store.js"></script>  <!-- a second copy of what's saved on this device -->
+		<script src="/assets/js/projects/2026-12b/safety.js" data-keys="journal journal-sheet" data-name="Journal"></script>  <!-- backups, earlier copies, and warnings when something isn't saved -->
+		<script src="/assets/js/projects/2026-12b/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+		<script src="/assets/js/projects/2026-12b/remember.js" data-remember="view range"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
+		<script src="/assets/js/projects/2026-12b/guide.js" defer></script>  <!-- the Guide: contents on the left, topics on the right -->
+		<script src="/assets/js/projects/2026-12b/install.js" defer></script>  <!-- works offline, and can be installed -->
+		<script src="/assets/js/projects/2026-12b/pin.js" defer></script>  <!-- the tab bar stays at the top while scrolling -->
+		<script src="/assets/js/projects/2026-12b/copy.js" defer></script>  <!-- copy buttons in boxes marked data-copy -->
 </head>
 	<body>
 		<nav class="nav" id="site-nav" data-logo></nav>
 
-		<main class="tool">
+		<main class="tool tracker">
 			<img class="logo" src="icon.svg" alt="">
 			<h1>Journal</h1>
 
@@ -58,7 +59,7 @@
 				</div>
 			</div>
 			<div class="sync-bar">
-				<p class="sync muted" id="sync" role="status"></p>
+				<p class="sync-status muted" id="sync-status" role="status"></p>
 			</div>
 
 			<!-- ── Write ───────────────────────────── -->
@@ -141,7 +142,7 @@
 			<!-- ── Progress ────────────────────────── -->
 			<section id="view-progress" hidden>
 				<h2>Last six months</h2>
-				<div class="calendar" id="calendar"></div>
+				<div class="year-calendar" id="calendar"></div>
 				<p class="legend muted"><span style="margin-left: 0">Not written</span><i style="background: color-mix(in srgb, var(--text) 9%, var(--bg))"></i><i style="background: color-mix(in srgb, var(--brand) 32%, var(--bg))"></i><i style="background: color-mix(in srgb, var(--brand) 64%, var(--bg))"></i><i style="background: var(--brand)"></i><span>5 stars</span></p>
 				<dl class="stats" id="stats"></dl>
 				<div class="progress-block" id="chart-box" hidden>
@@ -199,7 +200,7 @@
 			</dialog>
 
 			<!-- ── Settings ────────────────────────── -->
-			<dialog id="settings" class="two-col" aria-labelledby="settings-title">
+			<dialog id="settings" aria-labelledby="settings-title">
 				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
 				<div class="dialog-body">
 					<section class="part">
@@ -228,7 +229,7 @@
 			</dialog>
 
 			<!-- ── Guide ───────────────────────────── -->
-			<dialog id="guide" class="two-col" aria-labelledby="guide-title">
+			<dialog id="guide" aria-labelledby="guide-title">
 				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
 				<div class="dialog-body">
 					<section class="part">
@@ -339,10 +340,10 @@
 			</dialog>
 		</main>
 
-		<script src="/assets/js/projects/2026-12/dates.js"></script>  <!-- dates in numbers as yyyy-mm-dd -->
+		<script src="/assets/js/projects/2026-12b/dates.js"></script>  <!-- dates in numbers as yyyy-mm-dd -->
 		<script src="entries.js"></script>
 
-		<script src="/assets/js/projects/2026-12/sync.js"></script>  <!-- saving and syncing: the Sheet, or a file on this computer -->
+		<script src="/assets/js/projects/2026-12b/sync.js"></script>  <!-- saving and syncing: the Sheet, or a file on this computer -->
 		<script src="app.js"></script>
 	</body>
 </html>
