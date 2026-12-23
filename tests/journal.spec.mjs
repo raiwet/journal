@@ -1,5 +1,5 @@
 // The Journal's tests
-import { test, expect, trackerTests, stored, sheet, connect } from '../.site/tests/kit/common.mjs';
+import { test, expect, trackerTests, stored, sheet, connect } from './.site/tests/kit/common.mjs';
 
 let n = 0;
 async function add(page, text) {
