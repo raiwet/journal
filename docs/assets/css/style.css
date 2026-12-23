@@ -1,4 +1,6 @@
 /* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
+@layer tool {  /* after the shared layers, before states (see tool.css) */
+
 :where(html) { --brand: #0e7c86; }
 @media (prefers-color-scheme: dark) { :where(html) { --brand: #5ccfd9; } }
 
@@ -89,3 +91,5 @@
 .top-places { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
 .top-places li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 1rem; border-radius: 16px; background: var(--pill-bg); }
 .top-emojis li { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.9rem; border-radius: 20px; background: var(--pill-bg); font-weight: 600; }
+
+}
