@@ -1,5 +1,5 @@
 (function () {
-	const { $, el, newId, today, monthName, growToFit, pencilButton, say, connectionSettings, downloadCsv, dropFiles, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
+	const { $, el, newId, today, monthName, growToFit, pencilButton, say, ask, askDelete, connectionSettings, downloadCsv, dropFiles, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
 	const STORAGE_KEY = 'journal', CONNECTION_KEY = 'journal-sheet';  // its own Sheet, apart from the trackers
 	const niceDate = (date, weekday) => Tracker.niceDate(date, { weekday });
 	const fullDate = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
@@ -169,13 +169,13 @@
 	$('title').addEventListener('input', changed);
 	$('text').addEventListener('input', () => { growToFit($('text')); countWords(); changed(); });
 	$('date').addEventListener('change', () => { clearTimeout(draftTimer); say(''); $('draft-status').textContent = ''; loadDate(); });
-	$('discard-draft').addEventListener('click', () => {  // discards a draft, back to what was posted (or blank)
+	$('discard-draft').addEventListener('click', () => ask('Discard this draft?', () => {  // back to what was posted (or blank)
 		delete data.drafts[$('date').value || today()];
 		keep();
 		$('draft-status').textContent = '';
 		loadDate();
 		say('Draft discarded.');
-	});
+	}, { text: 'What you\u2019ve typed for this day will be cleared. Anything already posted stays.', yes: 'Discard' }));
 
 	// Emoji: your last five, or one of your own in the dashed pill
 	function renderEmojis() {
@@ -264,18 +264,13 @@
 	$('delete').addEventListener('click', () => {
 		const entry = data.entries[editing];
 		if (!entry) return;
-		delete data.entries[entry.id];
-		delete data.drafts[entry.date];
-		queue({ type: 'delete', id: entry.id });
-		loadDate();
-		sync();
-		say(`Deleted your entry from ${niceDate(entry.date, true)}.`, () => {
-			data.entries[entry.id] = entry;
-			queue({ type: 'save', id: entry.id });
-			loadDate();
-			renderAll();
-			sync();
-			say('It\u2019s back.');
+		const day = niceDate(entry.date, true), change = type => { queue({ type, id: entry.id }); loadDate(); renderAll(); sync(); };
+		askDelete('entry', {
+			name: entry.title || day,
+			details: entry.title ? day : '',
+			done: `Deleted your entry from ${day}.`,
+			remove: () => { delete data.entries[entry.id]; delete data.drafts[entry.date]; change('delete'); },
+			restore: () => { data.entries[entry.id] = entry; change('save'); },
 		});
 	});
 

@@ -12,7 +12,7 @@ async function add(page, text) {
 }
 const texts = async page => Object.values((await stored(page, 'journal'))?.entries || {}).map(e => e.text).join('\n').split('\n');
 
-trackerTests({ name: 'Journal', store: 'journal', backup: 'safety', add, labels: texts });
+trackerTests({ name: 'Journal', store: 'journal', backup: 'safety', add, labels: texts, open: page => page.click('#edit-posted') });
 
 test('a draft survives a refresh', async ({ page }) => {
 	await page.goto('./');
@@ -42,8 +42,22 @@ test('back on the same Sheet, what was deleted meanwhile stays deleted', async (
 	await other.fill('#date', day);
 	await other.click('#edit-posted');
 	await other.click('#delete');
+	await other.click('#ask-yes');
 	await expect.poll(async () => JSON.stringify(await sheet.dump()), { timeout: 15000 }).not.toContain('Goes');
 	await connect(page, key);
 	expect(await texts(page)).toContain('Stays');
 	expect(await texts(page)).not.toContain('Goes');
+});
+
+test('discarding a draft asks first', async ({ page }) => {
+	await page.goto('./');
+	await page.fill('#text', 'Half a thought');
+	await page.waitForTimeout(1500);
+	await page.reload();
+	await page.click('#discard-draft');
+	await page.click('#ask-no');
+	await expect(page.locator('#text')).toHaveValue('Half a thought');
+	await page.click('#discard-draft');
+	await page.click('#ask-yes');
+	await expect(page.locator('#text')).toHaveValue('');
 });
