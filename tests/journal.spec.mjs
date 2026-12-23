@@ -1,5 +1,5 @@
 // The Journal's tests
-import { test, expect, trackerTests, stored } from '../.site/tests/kit/common.mjs';
+import { test, expect, trackerTests, stored, sheet, connect } from '../.site/tests/kit/common.mjs';
 
 let n = 0;
 async function add(page, text) {
@@ -20,4 +20,30 @@ test('a draft survives a refresh', async ({ page }) => {
 	await page.waitForTimeout(1500);
 	await page.reload();
 	await expect(page.locator('#text')).toHaveValue('Half a thought');
+});
+
+test('back on the same Sheet, what was deleted meanwhile stays deleted', async ({ page, device }) => {
+	await sheet.reset();
+	const key = await sheet.key();
+	await page.goto('./');
+	await connect(page, key);
+	await add(page, 'Stays');
+	await add(page, 'Goes');
+	await expect.poll(async () => JSON.stringify(await sheet.dump()), { timeout: 15000 }).toContain('Goes');
+	await expect.poll(async () => (await stored(page, 'journal')).queue.length).toBe(0);
+	await page.click('#open-settings');
+	await page.click('#edit-sheet');
+	await page.click('#disconnect');
+	await page.click('#settings [data-close]');
+	const other = await device();
+	await other.goto('./');
+	await connect(other, key);
+	const day = Object.values((await stored(other, 'journal')).entries).find(e => e.text === 'Goes').date;
+	await other.fill('#date', day);
+	await other.click('#edit-posted');
+	await other.click('#delete');
+	await expect.poll(async () => JSON.stringify(await sheet.dump()), { timeout: 15000 }).not.toContain('Goes');
+	await connect(page, key);
+	expect(await texts(page)).toContain('Stays');
+	expect(await texts(page)).not.toContain('Goes');
 });

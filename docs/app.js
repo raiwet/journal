@@ -1,12 +1,8 @@
 (function () {
-	const $ = id => document.getElementById(id);
+	const { $, el, newId, today, monthName, growToFit, pencilButton, say, connectionSettings, downloadCsv, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
 	const STORAGE_KEY = 'journal', CONNECTION_KEY = 'journal-sheet';  // its own Sheet, apart from the trackers
-	const today = () => new Date().toLocaleDateString('en-CA');
-	const niceDate = (d, long) => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: long ? 'short' : undefined, month: 'short', day: 'numeric', year: d.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' });
+	const niceDate = (date, weekday) => Tracker.niceDate(date, { weekday });
 	const fullDate = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-	const uuid = () => crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-	const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-	const growToFit = box => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 4 + 'px'; };
 	// A star outline, with a left half that fills in for half stars
 	const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="star-half" d="M12 2.8L9.2 8.6 2.9 9.5l4.6 4.4-1.1 6.3L12 17.2z"/><path class="star-outline" d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
 	const starClass = (n, r) => n <= r ? 'full' : n - 0.5 === r ? 'half' : '';
@@ -61,7 +57,7 @@
 		},
 		everything: () => Object.keys(data.entries).map(id => ({ type: 'save', id })),
 		render: () => { renderAll(); },
-		shown: () => { showNudge(); },
+		shown: () => connectionPart.showNudge(),
 	});
 	const sync = () => syncer.run();
 
@@ -95,22 +91,6 @@
 
 	let editing = null, emoji = '', rating = 0, edited = false, emojiError = '';
 	const onDate = d => Entries.newest(data.entries).find(e => e.date === d);
-	// Messages pop up at the bottom for a few seconds, longer if there's more to read; a deletion offers Undo.
-	let toastTimer;
-	function say(text, undo) {
-		if (!text) return;  // nothing to say: let any message finish on its own
-		const toast = $('toast');
-		clearTimeout(toastTimer);
-		$('toast-text').textContent = text;
-		$('toast-undo').hidden = !undo;
-		$('toast-undo').onclick = () => { hide(); undo(); };
-		// An open pop-up blocks taps outside it, so the toast goes inside the top one (or back under the page)
-		const host = [...document.querySelectorAll('dialog[open]')].pop() || $('toast-home');
-		if (toast.parentElement !== host) { toast.classList.remove('show'); host.append(toast); }
-		requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add('show')));
-		const hide = () => toast.classList.remove('show');
-		toastTimer = setTimeout(hide, Math.min(8000, (undo ? 6000 : 3000) + text.length * 30));
-	}
 	let lat = '', lng = '';  // set when you tap the pin, cleared if you type a different place
 	const form = () => ({ title: $('title').value, text: $('text').value, emoji, rating, location: $('location').value, lat, lng });
 	const same = (a, b) => a.title.trim() === b.title.trim() && a.text.trim() === b.text.trim() && a.emoji === b.emoji && (a.rating || 0) === (b.rating || 0) && (a.location || '').trim() === (b.location || '').trim() && String(a.lat ?? '') === String(b.lat ?? '');
@@ -237,50 +217,11 @@
 	function renderPlaces() {
 		$('places').replaceChildren(...Entries.places(data.entries).slice(0, 20).map(p => el('option', { value: p })));
 	}
-	let typedFrom = '';
-	$('location').addEventListener('focus', () => { typedFrom = $('location').value; });
-	$('location').addEventListener('input', () => {
-		if ($('location').value.trim() !== typedFrom.trim()) { lat = lng = ''; }  // a different place than the pin found
-		$('locate-status').textContent = '';
-		changed();
-	});
-	$('locate').addEventListener('click', () => {
-		if (!navigator.geolocation) { $('locate-status').textContent = 'This browser can\u2019t find your location. Type a place instead.'; return; }
-		$('locate').disabled = true;
-		$('locate-status').textContent = 'Finding where you are…';
-		navigator.geolocation.getCurrentPosition(async pos => {
-			const la = Math.round(pos.coords.latitude * 1e4) / 1e4, lo = Math.round(pos.coords.longitude * 1e4) / 1e4;
-			let name = '';
-			try { name = await placeName(la, lo); } catch (e) {}
-			$('locate').disabled = false;
-			$('location').value = name || `${la}, ${lo}`;
-			typedFrom = $('location').value;
-			lat = la; lng = lo;
-			$('locate-status').textContent = name ? 'Filled in from where you are. You can change the wording.' : 'Couldn\u2019t look up the place name, so the coordinates are filled in. You can type a name over them.';
-			changed();
-		}, err => {
-			$('locate').disabled = false;
-			$('locate-status').textContent = err.code === 1 ? 'Location is off for this site. Allow it in your browser or phone settings, or type a place.' : 'Couldn\u2019t find where you are just now. Type a place instead.';
-		}, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
-	});
-	// A town or city name from OpenStreetMap; only asked when you tap the pin
-	async function placeName(la, lo) {
-		const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&addressdetails=1&lat=${la}&lon=${lo}`, { referrerPolicy: 'origin', headers: { 'Accept-Language': navigator.language || 'en' } });
-		if (!r.ok) return '';
-		const a = (await r.json()).address || {};
-		const town = a.city || a.town || a.village || a.hamlet || a.municipality || a.county || '';
-		const region = a.state || a.province || a.region || '';
-		return [town, region && region !== town ? region : (town ? '' : a.country)].filter(Boolean).join(', ') || a.country || '';
-	}
-	// A place shown with an entry, and a map link when it came from the pin
-	const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+	locationBox({ found: (latitude, longitude) => { lat = latitude; lng = longitude; }, changed });
 	function placeLine(e) {
 		if (!e.location) return [];
 		const p = el('p', { className: 'place muted' }, el('span', { textContent: '\u{1F4CD} ' }));
-		if (e.lat !== '' && e.lat !== undefined && e.lng !== '' && e.lng !== undefined) {
-			const href = apple ? `https://maps.apple.com/?ll=${e.lat},${e.lng}&q=${encodeURIComponent(e.location)}` : `https://www.google.com/maps/search/?api=1&query=${e.lat},${e.lng}`;
-			p.append(el('a', { href, target: '_blank', rel: 'noopener', textContent: e.location }));
-		} else p.append(e.location);
+		p.append(mapLink(e) || e.location);
 		return [p];
 	}
 
@@ -308,7 +249,7 @@
 		if (!$('text').value.trim()) { say('Write something first.'); $('text').focus(); return; }
 		const d = $('date').value || today(), before = editing && data.entries[editing], now = new Date().toISOString();
 		const place = $('location').value.trim();
-		const entry = { id: editing || uuid(), date: d, title: $('title').value.trim(), text: $('text').value.trim(), emoji, rating, location: place, lat: place ? lat : '', lng: place ? lng : '', logged: before ? before.logged : now, updated: now };
+		const entry = { id: editing || newId(), date: d, title: $('title').value.trim(), text: $('text').value.trim(), emoji, rating, location: place, lat: place ? lat : '', lng: place ? lng : '', logged: before ? before.logged : now, updated: now };
 		clearTimeout(draftTimer);
 		const same = (a, b) => ['date', 'title', 'text', 'emoji', 'rating', 'location'].every(k => String(a[k] ?? '') === String(b[k] ?? ''));
 		if (before && same(before, entry)) { delete data.drafts[d]; keep(); $('draft-status').textContent = ''; loadDate(); return; }  // nothing changed
@@ -383,7 +324,6 @@
 	// ── History ──────────────────────────────────
 
 	let shownCount = 30;
-	const monthName = m => new Date(m + '-15T12:00').toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
 	function matches() {
 		const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
 		const pick = $('filter-emoji').value, least = Number($('filter-rating').value);
@@ -420,9 +360,7 @@
 				month = entry.date.slice(0, 7);
 				rows.push(el('h2', { className: 'month-name', id: 'month-' + month, textContent: monthName(month) }));
 			}
-			const button = el('button', { type: 'button', className: 'icon-btn', innerHTML: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>' });
-			button.setAttribute('aria-label', `Edit ${niceDate(entry.date)}`);
-			button.addEventListener('click', () => edit(entry.date));
+			const button = pencilButton(`Edit ${niceDate(entry.date)}`, () => edit(entry.date));
 			rows.push(el('article', { className: 'journal-entry' },
 				el('div', { className: 'journal-entry-head' },
 					el('div', {},
@@ -503,149 +441,25 @@
 	let resized;
 	addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (view() === 'progress') renderProgress(); }, 150); });
 
-	// ── A bubble above Settings until a Sheet is connected ──
+	// ── Settings ─────────────────────────────────
 
-	// Closing it hides it until the page is opened again
-	let nudgeClosed = false;
-	function showNudge() {
-		$('nudge').hidden = connected() || nudgeClosed;
-	}
-	$('nudge-close').addEventListener('click', () => {
-		nudgeClosed = true;
-		$('nudge').hidden = true;
-	});
-	$('nudge-settings').addEventListener('click', () => $('open-settings').click());
-
-	// ── Pop-ups ──────────────────────────────────
-
-
-	// Opening a pop-up focuses the pop-up itself, so Done isn't highlighted
-	const showModal = HTMLDialogElement.prototype.showModal;
-	HTMLDialogElement.prototype.showModal = function () {
-		showModal.call(this);
-		this.tabIndex = -1;
-		this.focus({ preventScroll: true });
-	};
-
-	// iPhone: keep pop-ups above the keyboard, and their header (with Done) in view
-	(function () {
-		const viewport = window.visualViewport;
-		if (viewport) {
-			// With the keyboard up, Safari shifts the page; an open pop-up is placed in what's actually
-			// on screen, above the keyboard, so the box you're typing in stays visible
-			const fitDialogs = () => {
-				document.documentElement.style.setProperty('--vh', viewport.height + 'px');
-				const keyboard = viewport.height < innerHeight - 80;
-				document.querySelectorAll('dialog[open]').forEach(d => {
-					if (keyboard) Object.assign(d.style, { top: viewport.offsetTop + 8 + 'px', bottom: 'auto', margin: '0 auto', maxHeight: viewport.height - 16 + 'px' });
-					else Object.assign(d.style, { top: '', bottom: '', margin: '', maxHeight: '' });
-					const f = d.querySelector(':focus');
-					if (keyboard && f && f.matches('input, textarea, select')) { d.scrollTop = 0; f.scrollIntoView({ block: 'nearest' }); }
-				});
-			};
-			viewport.addEventListener('resize', fitDialogs);
-			viewport.addEventListener('scroll', fitDialogs);
-			fitDialogs();
-		}
-		document.querySelectorAll('dialog').forEach(d => {
-			d.addEventListener('scroll', () => { if (d.scrollTop) d.scrollTop = 0; });
-			d.addEventListener('focusin', e => {
-				const body = d.querySelector('.dialog-body');
-				if (body && body.contains(e.target)) setTimeout(() => { d.scrollTop = 0; e.target.scrollIntoView({ block: 'nearest' }); }, 300);
-			});
-		});
-	})();
-
-	document.querySelectorAll('dialog').forEach(d => {
-		d.querySelector('[data-close]').addEventListener('click', () => d.close());
-		d.addEventListener('click', e => { if (e.target === d) d.close(); });
-	});
-	$('open-guide').addEventListener('click', () => $('guide').showModal());
 	$('open-settings').addEventListener('click', () => {
-		fillConnection();
+		connectionPart.fill();
 		$('settings').showModal();
 	});
 
 	// ── The Sheet connection ─────────────────────
 	// Once connected, the address and key are locked until you tap Edit.
 
-	let editingSheet = false;
-	function showConnection(message) {
-		const connected = syncer.sheetOn(), locked = connected && !editingSheet;  // the Sheet itself, whichever place is chosen
-		for (const id of ['sheet-url', 'sheet-key']) { $(id).readOnly = locked; $(id).classList.toggle('locked', locked); }
-		$('connect').disabled = locked;
-		$('edit-sheet').disabled = !connected;
-		$('edit-sheet').textContent = editingSheet ? 'Cancel' : 'Edit';
-		$('disconnect').hidden = !(connected && editingSheet);
-		$('sheet-state').className = 'sheet-state' + (connected ? ' on' : '') + (connected && syncer.problem && syncer.problem !== 'offline' ? ' trouble' : '');
-		$('sheet-state-text').textContent = !connected ? 'Not connected' : syncer.problem === 'key' ? 'Key not accepted' : syncer.problem && syncer.problem !== 'offline' ? 'Connected, but not syncing' : syncer.problem === 'offline' ? 'Connected, offline for now' : 'Sync is on';
-		$('connect-status').textContent = message !== undefined ? message : connected ? $('sync-status').textContent : 'Paste in the address and key from setting up sync, then tap Save. The Guide shows how.';
-	}
-	function fillConnection() {
-		const c = connection;
-		$('sheet-url').value = c.url;
-		$('sheet-key').value = c.key;
-		editingSheet = false;
-		showConnection();
-	}
-	// The Guide link in Settings opens the Guide at the Sheet setup
-	document.querySelectorAll('[data-open-guide]').forEach(b => b.addEventListener('click', () => {
-		$('settings').close();
-		$('guide').showModal();
-		const at = $(b.dataset.openGuide || 'guide-setup');
-		if (at) at.scrollIntoView({ block: 'start' });
-	}));
-	$('edit-sheet').addEventListener('click', () => {
-		if (editingSheet) return fillConnection();  // Cancel puts back what was there
-		editingSheet = true;
-		showConnection('Change the address or key, then tap Save.');
-		$('sheet-url').focus();
-	});
-	$('connect').addEventListener('click', async () => {
-		const url = $('sheet-url').value.trim(), key = $('sheet-key').value.trim();
-		if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
-			showConnection('That address doesn\u2019t look right. It starts with https://script.google.com/macros/s/ and ends with /exec.');
-			return;
-		}
-		if (!key) { showConnection('Paste in the key too.'); return; }
-		showConnection('Checking the Sheet…');
-		if (!(await syncer.checkSheet(url, key))) return showConnection('Not connected. Nothing was changed in that Sheet.');  // another tracker's Sheet, and you said no
-		connection = { url, key };
-		keepConnection();
-		editingSheet = false;
-		showConnection('Connecting…');
-		await sync();
-		showConnection(syncer.problem ? $('sync-status').textContent : 'Connected. Your entries are syncing.');
-	});
-	$('disconnect').addEventListener('click', () => {
-		connection = { url: '', key: '' };
-		keepConnection();
-		syncer.problem = '';
-		fillConnection();
-		showConnection('Sync is off on this device. Your entries stay here, and in what was already synced.');
-		showSync();
-	});
-
-	$('copy-script').addEventListener('click', async () => {
-		const button = $('copy-script');
-		try {
-			const text = fetch('/assets/js/projects/2026-12b/sheet-script.gs').then(r => { if (!r.ok) throw new Error(); return r.text(); });
-			if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]);
-			else await navigator.clipboard.writeText(await text);
-			button.textContent = 'Copied';
-		} catch (e) {
-			button.textContent = 'Couldn\u2019t copy';
-			open('/assets/js/projects/2026-12b/sheet-script.gs', '_blank', 'noopener');
-		}
-		setTimeout(() => { button.textContent = 'Copy the script'; }, 2000);
+	const connectionPart = connectionSettings({
+		syncer,
+		get: () => connection,
+		set: changed => { connection = changed; keepConnection(); },
+		syncing: 'Your entries are syncing', staying: 'Your entries stay here',
 	});
 
 	$('export').addEventListener('click', () => {
-		const cell = v => /[",\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
-		const lines = [Entries.COLUMNS.map(c => c[0])].concat(Entries.newest(data.entries).reverse().map(Entries.row));
-		const link = el('a', { href: URL.createObjectURL(new Blob(['\ufeff' + lines.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), download: `journal-${today()}.csv` });
-		link.click();
-		setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+		downloadCsv([Entries.COLUMNS.map(c => c[0])].concat(Entries.newest(data.entries).reverse().map(Entries.row)), `journal-${today()}.csv`);
 	});
 
 	// ── Importing ────────────────────────────────
@@ -703,7 +517,7 @@
 		for (const e of pending.entries) {
 			const old = onDate(e.date);
 			if (old && !replace) { kept++; continue; }
-			const entry = Object.assign({ id: old ? old.id : uuid(), logged: old ? old.logged : now, updated: now }, e);
+			const entry = Object.assign({ id: old ? old.id : newId(), logged: old ? old.logged : now, updated: now }, e);
 			data.entries[entry.id] = entry;
 			queue({ type: 'save', id: entry.id }, true);
 			old ? replaced++ : added++;
@@ -758,11 +572,10 @@
 	loadDate();
 	showSync();
 	sync();
-	addEventListener('online', sync);
+	keepSyncing(syncer, () => data.lastSync);
 	addEventListener('pagehide', () => { if (edited) { clearTimeout(draftTimer); saveDraft(); } });
 	document.addEventListener('visibilitychange', () => {
 		if (document.hidden) { if (edited) { clearTimeout(draftTimer); saveDraft(); } return; }
 		if ($('date').max !== today()) $('date').max = today();
-		if (Date.now() - data.lastSync > 60000) sync();
 	});
 })();
