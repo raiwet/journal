@@ -8,7 +8,7 @@
 	const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 	const fit = box => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 4 + 'px'; };
 	// A star outline, with a left half that fills in for half stars
-	const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="s-half" d="M12 2.8L9.2 8.6 2.9 9.5l4.6 4.4-1.1 6.3L12 17.2z"/><path class="s-out" d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
+	const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="star-half" d="M12 2.8L9.2 8.6 2.9 9.5l4.6 4.4-1.1 6.3L12 17.2z"/><path class="star-outline" d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
 	const starClass = (n, r) => n <= r ? 'full' : n - 0.5 === r ? 'half' : '';
 	const ratingWords = r => `${String(r).replace('.5', '½')} of 5`;
 	function starRow(r) {
@@ -346,7 +346,7 @@
 			const b = el('button', { type: 'button', className: 'memory' },
 				el('span', { className: 'muted', textContent: `${label} · ${niceDate(e.date, true)}` }),
 				...(e.emoji || e.title ? [el('b', { textContent: [e.emoji, e.title].filter(Boolean).join(' ') })] : e.rating ? [starRow(e.rating)] : []),
-				el('span', { className: 'clip', textContent: e.text }));
+				el('span', { className: 'memory-text', textContent: e.text }));
 			b.addEventListener('click', () => read(e));
 			return b;
 		}));
@@ -423,14 +423,14 @@
 			const button = el('button', { type: 'button', className: 'icon-btn', innerHTML: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>' });
 			button.setAttribute('aria-label', `Edit ${niceDate(e.date)}`);
 			button.addEventListener('click', () => edit(e.date));
-			out.push(el('article', { className: 'jentry' },
-				el('div', { className: 'jentry-head' },
+			out.push(el('article', { className: 'journal-entry' },
+				el('div', { className: 'journal-entry-head' },
 					el('div', {},
 						el('span', { className: 'muted', textContent: niceDate(e.date, true) }),
-						...(e.emoji ? [el('span', { className: 'jentry-emoji', textContent: e.emoji })] : []),
+						...(e.emoji ? [el('span', { className: 'journal-entry-emoji', textContent: e.emoji })] : []),
 						...(e.rating ? [starRow(e.rating)] : [])),
 					button),
-				...(e.title ? [el('b', { className: 'jentry-title', textContent: e.title })] : []),
+				...(e.title ? [el('b', { className: 'journal-entry-title', textContent: e.title })] : []),
 				el('p', { textContent: e.text }),
 				...placeLine(e)));
 		}
@@ -497,7 +497,7 @@
 		$('place-box').hidden = !spots.length;
 		$('top-places').replaceChildren(...spots.map(x => el('li', {}, el('span', { textContent: x }), el('span', { className: 'muted', textContent: where[x] }))));
 		$('emoji-box').hidden = !top.length;
-		$('top-emojis').replaceChildren(...top.map(x => el('li', {}, el('span', { className: 'jentry-emoji', textContent: x }), el('span', { textContent: used[x] }))));
+		$('top-emojis').replaceChildren(...top.map(x => el('li', {}, el('span', { className: 'journal-entry-emoji', textContent: x }), el('span', { textContent: used[x] }))));
 	}
 	document.querySelectorAll('[name=range]').forEach(r => r.addEventListener('change', renderProgress));
 	let resized;

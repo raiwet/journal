@@ -117,7 +117,7 @@ const J = (function () {
 				const d = addDays(start, w * 7 + r);
 				if (d > end) continue;
 				const e = byDate[d];
-				const cls = e ? `on r${Math.ceil(e.rating || 0)}` : 'off';
+				const cls = e ? `on rating-${Math.ceil(e.rating || 0)}` : 'no-entry';
 				out += `<rect class="${cls}" x="${left + w * size}" y="${18 + r * size}" width="${cell}" height="${cell}" rx="${Math.min(4, cell / 3)}"><title>${d}${e ? (e.rating ? ` · ${e.rating} of 5` : ' · written') : ''}</title></rect>`;
 			}
 			const first = addDays(start, w * 7), month = first.slice(0, 7);

@@ -57,13 +57,13 @@
 					<label><input type="radio" name="view" value="progress"><span>Progress</span></label>
 				</div>
 			</div>
-			<div class="bar">
+			<div class="sync-bar">
 				<p class="sync muted" id="sync" role="status"></p>
 			</div>
 
 			<!-- ── Write ───────────────────────────── -->
 			<section id="view-log" class="side-split">
-				<div class="drafted" id="draft" hidden><span id="draft-text"></span><button type="button" id="discard">Discard</button></div>
+				<div class="draft-notice" id="draft" hidden><span id="draft-text"></span><button type="button" id="discard">Discard</button></div>
 				<div><label for="date">Date</label><input id="date" type="date" style="max-width: 22rem"></div>
 
 				<!-- What you posted that day -->
@@ -78,7 +78,7 @@
 				<div>
 					<label for="text">Entry</label>
 					<textarea id="text" rows="5" placeholder="What happened today that you'll want to remember?"></textarea>
-					<p class="under muted"><span id="draft-status" role="status"></span><span id="words"></span></p>
+					<p class="field-note muted"><span id="draft-status" role="status"></span><span id="words"></span></p>
 				</div>
 				<div>
 					<label for="location">Location <span class="muted" style="font-weight: 400">(optional)</span></label>
@@ -87,13 +87,13 @@
 						<button type="button" id="locate" aria-label="Fill in where I am"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button>
 					</div>
 					<datalist id="places"></datalist>
-					<p class="under muted" id="locate-status" role="status"></p>
+					<p class="field-note muted" id="locate-status" role="status"></p>
 				</div>
 				<div role="group" aria-labelledby="emoji-label">
 					<span class="label" id="emoji-label">Emoji <span class="muted" style="font-weight: 400">(optional)</span></span>
 					<div class="emoji-row">
 						<div class="choices" id="emojis"></div>
-						<div class="own">
+						<div class="own-emoji">
 							<input type="radio" id="own-radio" tabindex="-1" aria-hidden="true">
 							<input type="text" id="own-emoji" placeholder="+" aria-label="Your own emoji" aria-describedby="emoji-error" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
 						</div>
@@ -144,7 +144,7 @@
 				<div class="calendar" id="calendar"></div>
 				<p class="legend muted"><span style="margin-left: 0">Not written</span><i style="background: color-mix(in srgb, var(--text) 9%, var(--bg))"></i><i style="background: color-mix(in srgb, var(--brand) 32%, var(--bg))"></i><i style="background: color-mix(in srgb, var(--brand) 64%, var(--bg))"></i><i style="background: var(--brand)"></i><span>5 stars</span></p>
 				<dl class="stats" id="stats"></dl>
-				<div class="block" id="chart-box" hidden>
+				<div class="progress-block" id="chart-box" hidden>
 					<h2>Ratings</h2>
 					<div class="choices range" role="radiogroup" aria-label="Range">
 						<label><input type="radio" name="range" value="30"><span>Month</span></label>
@@ -154,11 +154,11 @@
 					</div>
 					<div class="chart" id="chart"></div>
 				</div>
-				<div class="block" id="place-box" hidden>
+				<div class="progress-block" id="place-box" hidden>
 					<h2>Where you've written from</h2>
 					<ul class="top-places" id="top-places"></ul>
 				</div>
-				<div class="block" id="emoji-box" hidden>
+				<div class="progress-block" id="emoji-box" hidden>
 					<h2>Most used emojis</h2>
 					<ul class="top-emojis" id="top-emojis"></ul>
 				</div>
@@ -186,7 +186,7 @@
 				</div>
 			</dialog>
 
-			<div class="drop" id="drop" hidden><div>Drop a CSV to import it</div></div>
+			<div class="drop-zone" id="drop" hidden><div>Drop a CSV to import it</div></div>
 
 			<!-- ── Importing ───────────────────────── -->
 			<dialog id="importer" aria-labelledby="import-title">
@@ -263,7 +263,7 @@
 					<h3 id="guide-import">Importing from a CSV</h3>
 					<p>In Settings, tap <b>Choose a CSV</b>, or drop the file anywhere on the page. You'll see how many entries it found before anything changes.</p>
 					<p>The first row has to be column names. Their order doesn't matter, capitals don't matter, and any other columns are ignored.</p>
-					<dl class="cols">
+					<dl class="column-list">
 						<dt>Date (needed)</dt><dd>Year, month, day, like 2025-03-14. Slashes work too, in the same order.</dd>
 						<dt>Entry (needed)</dt><dd>What you wrote. Line breaks are fine inside quotes.</dd>
 						<dt>Title</dt><dd>Optional.</dd>
