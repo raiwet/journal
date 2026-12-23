@@ -5,17 +5,17 @@
 .draft-notice { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 0.6rem 0.6rem 1.1rem; border-radius: 22px; border: 2px dashed var(--brand); }
 .tool .draft-notice button { flex: none; min-height: 38px; }
 .tool #text { min-height: 9rem; resize: none; overflow: hidden; }
-.field-note { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.4rem; margin-top: 0.35rem !important; font-size: 0.95rem !important; }
+.field-note { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.4rem; margin-top: 0.35rem; font-size: 0.95rem; }
 .posted { padding: 1.1rem 1.2rem 0.3rem; border-radius: 20px; background: var(--pill-bg); }
-.posted-top { display: flex; align-items: center; gap: 0.8rem; margin: 0 0 0.5rem !important; }
+.posted-top { display: flex; align-items: center; gap: 0.8rem; margin: 0 0 0.5rem; }
 .posted h2 { margin: 0 0 0.3rem; font-size: 1.25rem; }
 .posted-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.posted-when { margin: 0.6rem 0 0 !important; font-size: 0.95rem !important; }
+.posted-when { margin: 0.6rem 0 0; font-size: 0.95rem; }
 .posted .row { margin-top: 0.9rem; }
 .tool .posted button:not(.main) { flex: 0 1 10rem; background: var(--bg); }  /* white on the tinted card, so it reads as a button */
 @media (hover: hover) { .tool .posted button:not(.main):hover { background: color-mix(in srgb, var(--brand) 12%, var(--bg)); } }
 #locate-status:empty { display: none; }
-.place { margin: 0.4rem 0 0 !important; font-size: 0.95rem !important; }
+.place, .journal-entry .place { margin: 0.4rem 0 0; font-size: 0.95rem; }
 .place a { color: inherit; }
 
 /* Emoji pills, then a dashed pill for your own */
@@ -28,12 +28,12 @@
 .tool .own-emoji input[type="text"]::placeholder { font-size: 1.5rem; font-weight: 700; line-height: 1; color: var(--brand); opacity: 1; }  /* a bold + in the middle of the circle */
 .tool .own-emoji input:checked + input[type="text"] { border-style: solid; background: var(--brand); }
 .tool .own-emoji input[aria-invalid="true"] { border-style: solid; }
-.emoji-error { min-height: 1.4rem; margin: 0.35rem 0 0 !important; font-size: 0.95rem !important; font-weight: 600; }
+.emoji-error { min-height: 1.4rem; margin: 0.35rem 0 0; font-size: 0.95rem; font-weight: 600; }
 
 /* Stars */
 .rating-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 1rem; }
 .stars { display: flex; }
-.tool .stars button { width: 46px; min-height: 46px; padding: 0; border: 0; border-radius: 12px; }
+.stars button { width: 46px; min-height: 46px; padding: 0; border: 0; border-radius: 12px; background: none; }
 .stars svg { width: 34px; height: 34px; }
 :is(.stars, .star-row) path { fill: none; stroke: var(--brand); stroke-width: 1.6; stroke-linejoin: round; }
 :is(.stars .full, .star-row .full) .star-outline, :is(.stars .half, .star-row .half) .star-half { fill: var(--brand); }
@@ -44,31 +44,30 @@
 :is(.reader-top, .posted-top) .star-row svg { width: 22px; height: 22px; }
 
 /* On this day */
-.memories { margin-top: 2rem !important; }
+@media (max-width: 959px) { .memories { margin-top: 2rem; } }  /* on a computer it's beside the form */
 .memories h2 { margin-bottom: 0.6rem; }
 .memory-list { display: grid; gap: 0.6rem; }
-.tool .memory { display: block; width: 100%; padding: 0.8rem 1rem; line-height: 1.5; border: 0; border-radius: 16px; background: var(--pill-bg); font-weight: 400; text-align: left; }
+.memory { display: block; width: 100%; padding: 0.8rem 1rem; line-height: 1.5; border: 0; border-radius: 16px; font-weight: 400; text-align: left; }
 .memory > span, .memory > b { display: block; }
 .memory > b { font-size: 1.1rem; }
 .memory > .memory-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .tool .search-row button { flex: none; display: inline-flex; gap: 0.45rem; padding: 0.2rem 1.1rem 0.2rem 0.9rem; }
 .search-row svg, .foot svg, #reader-another svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
-.found { min-height: 0; margin: 0.4rem 0 0 !important; }
-.month-name { margin: 1.8rem 0 0.2rem !important; font-size: 1.15rem; }
-#history > :first-child { margin-top: 0.6rem !important; }
+.found { min-height: 0; margin: 0.4rem 0 0; }
+.month-name { margin: 1.8rem 0 0.2rem; }
+#history > :first-child { margin-top: 0.6rem; }
 .journal-entry { padding: 0.9rem 0; border-top: 1px solid var(--pill-bg); }
 .journal-entry-head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
 .journal-entry-head > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.7rem; }
 .journal-entry-emoji { font-size: 1.3rem; line-height: 1; }
-.tool .journal-entry-head button { flex: none; min-height: 38px; padding: 0.2rem 0.9rem; font-weight: 400; }
 .journal-entry-title { display: block; margin-top: 0.4rem; font-size: 1.05rem; }
 .journal-entry p { margin: 0.3rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Reading one */
 .reader-top { display: flex; align-items: center; gap: 0.8rem; }
 .big-emoji { font-size: 2.2rem; line-height: 1; }
-.reader-heading { font-size: 1.25rem !important; margin: 0.6rem 0 0 !important; }
+.reader-heading { font-size: 1.25rem; margin: 0.6rem 0 0; }
 .reader-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Progress */
@@ -83,11 +82,11 @@
 .year-calendar .rating-3 { fill: color-mix(in srgb, var(--brand) 64%, var(--bg)); }
 .year-calendar .rating-4 { fill: color-mix(in srgb, var(--brand) 82%, var(--bg)); }
 .year-calendar .rating-5 { fill: var(--brand); }
-.legend { display: flex; align-items: center; gap: 4px; margin-top: 0.5rem !important; font-size: 0.9rem !important; }
+.legend { display: flex; align-items: center; gap: 4px; margin-top: 0.5rem; font-size: 0.9rem; }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
 .legend span { margin: 0 0.3rem; }
 .chart circle { fill: color-mix(in srgb, var(--brand) 45%, transparent); }
-.progress-block { margin-top: 2rem !important; }
+.progress-block { margin-top: 2rem; }
 .top-emojis { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .top-places { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
 .top-places li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 1rem; border-radius: 16px; background: var(--pill-bg); }

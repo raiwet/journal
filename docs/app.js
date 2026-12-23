@@ -1,5 +1,5 @@
 (function () {
-	const { $, el, newId, today, monthName, growToFit, pencilButton, say, connectionSettings, downloadCsv, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
+	const { $, el, newId, today, monthName, growToFit, pencilButton, say, connectionSettings, downloadCsv, dropFiles, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
 	const STORAGE_KEY = 'journal', CONNECTION_KEY = 'journal-sheet';  // its own Sheet, apart from the trackers
 	const niceDate = (date, weekday) => Tracker.niceDate(date, { weekday });
 	const fullDate = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
@@ -539,25 +539,7 @@
 	$('import-file').addEventListener('change', () => { importFile($('import-file').files[0]); $('import-file').value = ''; });
 
 	// Dropping a file anywhere on the page
-	let drags = 0;
-	const hasFile = e => [...(e.dataTransfer && e.dataTransfer.types || [])].includes('Files');
-	addEventListener('dragenter', e => {
-		if (!hasFile(e)) return;
-		e.preventDefault();
-		drags++;
-		document.querySelectorAll('dialog[open]').forEach(d => d.close());  // pop-ups would cover the drop area
-		$('drop-zone').hidden = false;
-	});
-	addEventListener('dragover', e => { if (hasFile(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
-	addEventListener('dragleave', e => { if (!hasFile(e)) return; if (--drags <= 0) { drags = 0; $('drop-zone').hidden = true; } });
-	addEventListener('drop', e => {
-		if (!hasFile(e)) return;
-		e.preventDefault();
-		drags = 0;
-		$('drop-zone').hidden = true;
-		$('settings').close();
-		importFile(e.dataTransfer.files[0]);
-	});
+	dropFiles(files => importFile(files[0]));
 
 	// ── Starting up ──────────────────────────────
 
