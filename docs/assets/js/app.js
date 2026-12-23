@@ -1,5 +1,5 @@
 (function () {
-	const { $, el, newId, today, monthName, growToFit, pencilButton, say, ask, askDelete, connectionSettings, downloadCsv, dropFiles, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
+	const { $, el, newId, today, monthName, growToFit, pencilButton, saved, savedConnection, saveRows, deleteRows, view, say, ask, askDelete, connectionSettings, downloadCsv, importDays, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
 	const STORAGE_KEY = 'journal', CONNECTION_KEY = 'journal-sheet';  // its own Sheet, apart from the trackers
 	const niceDate = (date, weekday) => Tracker.niceDate(date, { weekday });
 	const fullDate = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
@@ -17,26 +17,14 @@
 
 	// ── What's kept on this device ───────────────
 
-	let data;
-	try { data = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) {}
-	data = Object.assign({ entries: {}, drafts: {}, queue: [], lastSync: 0 }, data || {});
-	// What's saved has a version. When its shape changes, raise DATA_VERSION and upgrade older
-	// data here, one version at a time (if (data.v < 2) { …; data.v = 2; }), so nothing saved is lost.
-	const DATA_VERSION = 1;
-	if (!(data.v >= 1)) data.v = 1;  // saved before versions were added
-	if (data.v > DATA_VERSION) console.warn('Saved by a newer version of this tool; it may not all show here.');
-	let connection = { url: '', key: '' };
-	try { connection = Object.assign(connection, JSON.parse(localStorage.getItem(CONNECTION_KEY))); } catch (e) {}
-	const keep = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); return true; } catch (e) { say('This device is out of room, so this wasn\u2019t saved.'); return false; } };
-	const keepConnection = () => { try { localStorage.setItem(CONNECTION_KEY, JSON.stringify(connection)); } catch (e) {} };
-	const queue = (op, later) => syncer.queue(op, later);  // waits for the next sync (sync.js)
+	const { data, keep } = saved(STORAGE_KEY, { entries: {}, drafts: {}, queue: [], lastSync: 0 });
+	const connection = savedConnection(CONNECTION_KEY);
 
 	// ── Syncing with the Sheet ───────────────────
 
-	const connected = () => syncer.connected();  // to a Sheet, or a file
 	function changeToRows(op) {
-		if (op.type === 'save') return data.entries[op.id] && { action: 'save', table: Entries.TABLE, headers: Entries.COLUMNS.map(c => c[0]), formats: Entries.COLUMNS.map(c => c[1]), rows: [Entries.row(data.entries[op.id])] };
-		if (op.type === 'delete') return { action: 'delete', table: Entries.TABLE, id: 'Entry ID', ids: [op.id] };
+		if (op.type === 'save') return data.entries[op.id] && saveRows(Entries.TABLE, Entries.COLUMNS, [Entries.row(data.entries[op.id])]);
+		if (op.type === 'delete') return deleteRows(Entries.TABLE, 'Entry ID', [op.id]);
 	}
 
 	// Saving and syncing are the shared sync.js: the Sheet, or a file on this computer. This says
@@ -44,28 +32,20 @@
 	const syncer = ToolSync({
 		tool: 'journal', name: 'Journal',
 		data: () => data, keep,
-		conn: { get: () => connection },
+		conn: connection,
 		toOps: changeToRows,
 		pull: () => [Entries.TABLE],
 		apply(tables) {
-			const fresh = Entries.fromTable(tables[Entries.TABLE]);
-			for (const op of data.queue) {
-				if (op.type === 'save' && data.entries[op.id]) fresh[op.id] = data.entries[op.id];
-				if (op.type === 'delete') delete fresh[op.id];
-			}
-			data.entries = fresh;
+			data.entries = syncer.merge(Entries.fromTable(tables[Entries.TABLE]), data.entries);
 		},
 		everything: () => Object.keys(data.entries).map(id => ({ type: 'save', id })),
 		render: () => { renderAll(); },
 		shown: () => connectionPart.showNudge(),
 	});
-	const sync = () => syncer.run();
-
-	const showSync = () => syncer.show();
+	const { queue, run: sync, show: showSync, connected } = syncer;
 
 	// ── Views ────────────────────────────────────
 
-	const view = () => document.querySelector('[name=view]:checked').value;
 	function showView() {
 		for (const v of ['log', 'history', 'progress']) $('view-' + v).hidden = view() !== v;
 		renderAll();
@@ -448,8 +428,7 @@
 
 	const connectionPart = connectionSettings({
 		syncer,
-		get: () => connection,
-		set: changed => { connection = changed; keepConnection(); },
+		...connection,
 		syncing: 'Your entries are syncing', staying: 'Your entries stay here',
 	});
 
@@ -460,81 +439,25 @@
 	// ── Importing ────────────────────────────────
 	// Pick a CSV in Settings, or drop one anywhere on the page.
 
-	let pending = null;
-	function importFile(file) {
-		if (!file) return;
-		if (!/\.(csv|txt|tsv)$/i.test(file.name) && !/csv|text/.test(file.type)) return showImport('That isn\u2019t a CSV file.');
-		if (file.size > 20e6) return showImport('That file is too big to import.');
-		const reader = new FileReader();
-		reader.onload = () => {
-			const got = Entries.readCSV(String(reader.result), today());
-			if (got.error) return showImport(got.error);
-			if (!got.entries.length) return showImport('Nothing to import. ' + skipped(got.notes));
-			const overlap = got.entries.filter(e => onDate(e.date)).length;
-			pending = got;
-			const n = got.entries.length, them = n === 1 ? '1 entry' : `${n.toLocaleString('en-CA')} entries`;
-			const span = n > 1 ? `, from ${niceDate(got.entries[0].date)} to ${niceDate(got.entries[n - 1].date)}` : '';
-			showImport(`Found ${them} in ${file.name}${span}.` + (overlap ? ` ${overlap === 1 ? '1 is for a day' : `${overlap.toLocaleString('en-CA')} are for days`} you've already written.` : ''), skipped(got.notes), overlap);
-		};
-		reader.onerror = () => showImport('Couldn\u2019t read that file.');
-		reader.readAsText(file);
-	}
-
-	function skipped(counts) {
-		const bits = [];
-		if (counts.noDate) bits.push(`${counts.noDate} without a date I could read`);
-		if (counts.empty) bits.push(`${counts.empty} with no entry`);
-		if (counts.future) bits.push(`${counts.future} dated in the future`);
-		const out = [];
-		if (bits.length) out.push(`Skipping ${bits.join(', ')}.`);
-		if (counts.repeats) out.push(`${counts.repeats} ${counts.repeats === 1 ? 'day was' : 'days were'} in the file more than once, so the last one is used.`);
-		if (counts.emoji) out.push(`${counts.emoji} ${counts.emoji === 1 ? 'emoji wasn\u2019t' : 'emojis weren\u2019t'} one emoji, so ${counts.emoji === 1 ? 'it\u2019s' : 'they\u2019re'} left off.`);
-		if (counts.rating) out.push(`${counts.rating} ${counts.rating === 1 ? 'rating wasn\u2019t' : 'ratings weren\u2019t'} 0 to 5, so ${counts.rating === 1 ? 'it\u2019s' : 'they\u2019re'} left off.`);
-		return out.join(' ');
-	}
-
-	// overlap: undefined for a message only, 0 to just import, more to ask what to do with days you've written
-	function showImport(text, more, overlap) {
-		$('import-text').textContent = text;
-		$('import-more').textContent = more || '';
-		$('import-go').hidden = overlap === undefined;
-		$('import-go').textContent = overlap ? 'Replace' : 'Import';
-		$('import-skip').hidden = !overlap;
-		$('import-cancel').textContent = overlap === undefined ? 'Done' : 'Cancel';
-		if (overlap === undefined) pending = null;
-		if (!$('import-dialog').open) $('import-dialog').showModal();
-	}
-
-	function runImport(replace) {
-		if (!pending) return;
-		const now = new Date().toISOString();
-		let added = 0, replaced = 0, kept = 0;
-		for (const e of pending.entries) {
-			const old = onDate(e.date);
-			if (old && !replace) { kept++; continue; }
-			const entry = Object.assign({ id: old ? old.id : newId(), logged: old ? old.logged : now, updated: now }, e);
-			data.entries[entry.id] = entry;
+	const left = (n, one, many, what) => n && `${n} ${n === 1 ? one : many} ${what}, so ${n === 1 ? 'it\u2019s' : 'they\u2019re'} left off.`;
+	importDays({
+		one: 'entry', many: 'entries', done: 'written',
+		async read(file) {
+			if (!/\.(csv|txt|tsv)$/i.test(file.name) && !/csv|text/.test(file.type)) throw new Error('That isn\u2019t a CSV file.');
+			if (file.size > 20e6) throw new Error('That file is too big to import.');
+			const found = Entries.readCSV(await file.text(), today());
+			if (found.error) throw new Error(found.error);
+			return found;
+		},
+		missing: notes => [notes.empty && `${notes.empty} with no entry`],
+		leftOff: notes => [left(notes.emoji, 'emoji wasn\u2019t', 'emojis weren\u2019t', 'one emoji'), left(notes.rating, 'rating wasn\u2019t', 'ratings weren\u2019t', '0 to 5')],
+		onDate, connected,
+		save(entry) {
+			data.entries[entry.id] = { ...entry, updated: new Date().toISOString() };
 			queue({ type: 'save', id: entry.id }, true);
-			old ? replaced++ : added++;
-		}
-		pending = null;
-		keep();
-		const bits = [`Imported ${(added + replaced).toLocaleString('en-CA')} ${added + replaced === 1 ? 'entry' : 'entries'}.`];
-		if (replaced) bits.push(`${replaced.toLocaleString('en-CA')} replaced what you'd written.`);
-		if (kept) bits.push(`Kept what you'd already written for ${kept.toLocaleString('en-CA')} ${kept === 1 ? 'day' : 'days'}.`);
-		showImport(bits.join(' '), connected() ? 'They\u2019re syncing now.' : 'They\u2019re on this device. Turn on sync in Settings to have them on your other devices too.');
-		edited = false;
-		renderAll();
-		sync();
-	}
-	$('import-go').addEventListener('click', () => runImport(true));
-	$('import-skip').addEventListener('click', () => runImport(false));
-	$('import-cancel').addEventListener('click', () => { pending = null; $('import-dialog').close(); });
-	$('import-pick').addEventListener('click', () => $('import-file').click());
-	$('import-file').addEventListener('change', () => { importFile($('import-file').files[0]); $('import-file').value = ''; });
-
-	// Dropping a file anywhere on the page
-	dropFiles(files => importFile(files[0]));
+		},
+		after() { keep(); edited = false; renderAll(); sync(); },
+	});
 
 	// ── Starting up ──────────────────────────────
 

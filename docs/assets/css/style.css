@@ -14,7 +14,6 @@
 .posted .row { margin-top: 0.9rem; }
 .tool .posted button:not(.main) { flex: 0 1 10rem; background: var(--bg); }  /* white on the tinted card, so it reads as a button */
 @media (hover: hover) { .tool .posted button:not(.main):hover { background: color-mix(in srgb, var(--brand) 12%, var(--bg)); } }
-#locate-status:empty { display: none; }
 .place, .journal-entry .place { margin: 0.4rem 0 0; font-size: 0.95rem; }
 .place a { color: inherit; }
 
@@ -53,7 +52,6 @@
 .memory > .memory-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .tool .search-row button { flex: none; display: inline-flex; gap: 0.45rem; padding: 0.2rem 1.1rem 0.2rem 0.9rem; }
 .search-row svg, .foot svg, #reader-another svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.filters { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .found { min-height: 0; margin: 0.4rem 0 0; }
 .month-name { margin: 1.8rem 0 0.2rem; }
 #history > :first-child { margin-top: 0.6rem; }

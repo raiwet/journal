@@ -3,7 +3,7 @@
 	Journal: raiwet.ca/journal/
 	One entry a day with an optional title, emoji and rating, in the spirit of
 	Matthew Dicks' Homework for Life. Saves on the device first, then to its own
-	Google Sheet (/assets/js/projects/2026-12-23/sheet-script.gs), in a tab called "Journal".
+	Google Sheet (/projects/assets/js/2026-12-23/sheet-script.gs), in a tab called "Journal".
 -->
 <html lang="en">
 	<head>
@@ -31,19 +31,19 @@
 		<link rel="apple-touch-icon" href="assets/png/icon.png">
 		<link rel="manifest" href="manifest.webmanifest">  <!-- installable as an app -->
 		<meta name="theme-color" content="#0e7c86">
-		<link rel="stylesheet" href="/assets/css/projects/2026-12-23/scroll.css">
-		<link rel="stylesheet" href="/assets/css/projects/2026-12-23/tool.css">
-		<link rel="stylesheet" href="/assets/css/projects/2026-12-23/popup.css">
+		<link rel="stylesheet" href="/projects/assets/css/2026-12-23/scroll.css">
+		<link rel="stylesheet" href="/projects/assets/css/2026-12-23/tool.css">
+		<link rel="stylesheet" href="/projects/assets/css/2026-12-23/popup.css">
 		<link rel="stylesheet" href="assets/css/style.css">
-		<script src="/assets/js/projects/2026-12-23/store.js"></script>  <!-- a second copy of what's saved on this device -->
-		<script src="/assets/js/projects/2026-12-23/safety.js" data-keys="journal journal-sheet" data-name="Journal"></script>  <!-- backups, earlier copies, and warnings when something isn't saved -->
-		<script src="/assets/js/projects/2026-12-23/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
-		<script src="/assets/js/projects/2026-12-23/remember.js" data-remember="view range"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
-		<script src="/assets/js/projects/2026-12-23/guide.js" defer></script>  <!-- the Guide: contents on the left, topics on the right -->
-		<script src="/assets/js/projects/2026-12-23/popup.js" defer></script>  <!-- opening and closing the pop-ups -->
-		<script src="/assets/js/projects/2026-12-23/install.js" defer></script>  <!-- works offline, and can be installed -->
-		<script src="/assets/js/projects/2026-12-23/pin.js" defer></script>  <!-- the tab bar stays at the top while scrolling -->
-		<script src="/assets/js/projects/2026-12-23/copy.js" defer></script>  <!-- copy buttons in boxes marked data-copy -->
+		<script src="/projects/assets/js/2026-12-23/store.js"></script>  <!-- a second copy of what's saved on this device -->
+		<script src="/projects/assets/js/2026-12-23/safety.js" data-keys="journal journal-sheet" data-name="Journal"></script>  <!-- backups, earlier copies, and warnings when something isn't saved -->
+		<script src="/projects/assets/js/2026-12-23/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+		<script src="/projects/assets/js/2026-12-23/remember.js" data-remember="view range"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
+		<script src="/projects/assets/js/2026-12-23/guide.js" defer></script>  <!-- the Guide: contents on the left, topics on the right -->
+		<script src="/projects/assets/js/2026-12-23/popup.js" defer></script>  <!-- opening and closing the pop-ups -->
+		<script src="/projects/assets/js/2026-12-23/install.js" defer></script>  <!-- works offline, and can be installed -->
+		<script src="/projects/assets/js/2026-12-23/pin.js" defer></script>  <!-- the tab bar stays at the top while scrolling -->
+		<script src="/projects/assets/js/2026-12-23/copy.js" defer></script>  <!-- copy buttons in boxes marked data-copy -->
 </head>
 	<body>
 		<nav class="nav" id="site-nav" data-logo></nav>
@@ -89,7 +89,7 @@
 						<button type="button" id="locate" aria-label="Fill in where I am"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button>
 					</div>
 					<datalist id="places"></datalist>
-					<p class="field-note muted" id="locate-status" role="status"></p>
+					<p class="muted" id="locate-status" role="status"></p>
 				</div>
 				<div role="group" aria-labelledby="emoji-label">
 					<span class="label" id="emoji-label">Emoji <span class="muted" style="font-weight: 400">(optional)</span></span>
@@ -124,7 +124,7 @@
 					<input id="search" type="text" placeholder="Search your journal" aria-label="Search" autocomplete="off" enterkeyhint="search">
 					<button type="button" id="random-entry"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>Random</span></button>
 				</div>
-				<div class="filters">
+				<div class="pair">
 					<select id="filter-emoji" aria-label="Emoji"></select>
 					<select id="filter-rating" aria-label="Rating">
 						<option value="">Any rating</option>
@@ -189,16 +189,6 @@
 			</dialog>
 
 			<div class="drop-zone" id="drop-zone" hidden><div>Drop a CSV to import it</div></div>
-
-			<!-- ── Importing ───────────────────────── -->
-			<dialog id="import-dialog" aria-labelledby="import-title">
-				<div class="dialog-head"><h2 id="import-title">Import</h2><button type="button" data-close>Done</button></div>
-				<div class="dialog-body">
-					<p id="import-text" role="status"></p>
-					<p class="muted" id="import-more"></p>
-					<div class="row"><button type="button" class="main" id="import-go">Import</button><button type="button" id="import-skip" hidden>Keep mine</button><button type="button" id="import-cancel">Cancel</button></div>
-				</div>
-			</dialog>
 
 			<!-- ── Settings ────────────────────────── -->
 			<dialog id="settings" aria-labelledby="settings-title">
@@ -341,11 +331,12 @@
 			</dialog>
 		</main>
 
-		<script src="/assets/js/projects/2026-12-23/dates.js"></script>  <!-- dates in numbers as yyyy-mm-dd -->
+		<script src="/projects/assets/js/2026-12-23/dates.js"></script>  <!-- dates in numbers as yyyy-mm-dd -->
 		<script src="assets/js/entries.js"></script>
 
-		<script src="/assets/js/projects/2026-12-23/sync.js"></script>  <!-- saving and syncing: the Sheet, or a file on this computer -->
-		<script src="/assets/js/projects/2026-12-23/tracker.js"></script>  <!-- what every tracker's page does the same way: messages, the Sheet connection, export -->
+		<script src="/projects/assets/js/2026-12-23/sync.js"></script>  <!-- saving and syncing: the Sheet, or a file on this computer -->
+		<script src="/projects/assets/js/2026-12-23/tracker.js"></script>  <!-- what every tracker's page does the same way: messages, the Sheet connection, export -->
+		<script src="/projects/assets/js/2026-12-23/import.js"></script>  <!-- importing from a file -->
 		<script src="assets/js/app.js"></script>
 	</body>
 </html>

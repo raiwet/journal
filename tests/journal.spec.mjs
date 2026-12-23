@@ -61,3 +61,34 @@ test('discarding a draft asks first', async ({ page }) => {
 	await page.click('#ask-yes');
 	await expect(page.locator('#text')).toHaveValue('');
 });
+
+// A file, as if picked in Settings
+const csv = (page, text) => page.setInputFiles('#import-file', { name: 'mine.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+
+test('importing asks about days already written, and can replace them or keep them', async ({ page }) => {
+	await page.goto('./');
+	await csv(page, 'Date,Entry\n2026-03-01,First\n2026-03-02,Second\n,Undated\n');
+	await expect(page.locator('#import-text')).toContainText('Found 2 entries in mine.csv');
+	await expect(page.locator('#import-more')).toContainText('1 without a date');
+	await expect(page.locator('#import-skip')).toBeHidden();
+	await page.click('#import-go');
+	await expect(page.locator('#import-text')).toContainText('Imported 2 entries.');
+	await page.click('#import-cancel');
+	await csv(page, 'Date\tEntry\n2026-03-02\tChanged\n2026-03-03\tThird\n');
+	await expect(page.locator('#import-text')).toContainText('1 is for a day you\'ve already written');
+	await page.click('#import-skip');
+	await expect(page.locator('#import-text')).toContainText('Kept what you\'d already written for 1 day');
+	expect((await texts(page)).sort()).toEqual(['First', 'Second', 'Third']);
+	await csv(page, 'Date,Entry\n2026-03-02,Changed\n');
+	await page.click('#import-go');
+	expect((await texts(page)).sort()).toEqual(['Changed', 'First', 'Third']);
+});
+
+test('a file that isn’t a CSV says so', async ({ page }) => {
+	await page.goto('./');
+	await page.setInputFiles('#import-file', { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('x') });
+	await expect(page.locator('#import-text')).toContainText('isn’t a CSV');
+	await expect(page.locator('#import-go')).toBeHidden();
+	await page.click('#import-dialog [data-close]');
+	await expect(page.locator('#import-dialog')).toBeHidden();
+});
