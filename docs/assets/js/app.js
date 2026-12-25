@@ -1,4 +1,4 @@
-(function () {
+Tracker.start(function () {
 	const { $, el, newId, today, monthName, growToFit, pencilButton, saved, savedConnection, saveRows, deleteRows, view, say, ask, askDelete, connectionSettings, downloadCsv, importDays, keepSyncing, locationBox, mapLink } = Tracker;  // the parts every tracker shares
 	const STORAGE_KEY = 'journal', CONNECTION_KEY = 'journal-sheet';  // its own Sheet, apart from the trackers
 	const niceDate = (date, weekday) => Tracker.niceDate(date, { weekday });
@@ -478,4 +478,4 @@
 		if (document.hidden) { if (edited) { clearTimeout(draftTimer); saveDraft(); } return; }
 		if ($('date').max !== today()) $('date').max = today();
 	});
-})();
+});
