@@ -49,6 +49,62 @@ test('back on the same Sheet, what was deleted meanwhile stays deleted', async (
 	expect(await texts(page)).not.toContain('Goes');
 });
 
+// Writes over the entry for a day
+async function rewrite(page, date, text) {
+	await page.fill('#date', date);
+	await page.click('#edit-posted');
+	await page.fill('#text', text);
+	await page.click('#save');
+}
+test('an edit made offline doesn\u2019t replace a newer one, and isn\u2019t lost', async ({ page, device }) => {
+	await sheet.reset();
+	const key = await sheet.key();
+	await page.goto('./');
+	await connect(page, key);
+	await add(page, 'The first version');
+	await expect.poll(async () => (await stored(page, 'journal')).queue.length).toBe(0);
+	const { date } = Object.values((await stored(page, 'journal')).entries)[0];
+	await sheet.type('Journal', 1, 20, 'Mine');  // a column of your own
+	await sheet.type('Journal', 2, 20, 'my own note');
+	const other = await device();
+	await other.goto('./');
+	await connect(other, key);
+
+	await other.context().setOffline(true);
+	await other.route('https://script.google.com/**', route => route.abort());
+	await rewrite(other, date, 'Written offline');
+	await page.waitForTimeout(50);
+	await rewrite(page, date, 'Written later');
+	await expect.poll(async () => JSON.stringify(await sheet.dump()), { timeout: 15000 }).toContain('Written later');
+	await other.unroute('https://script.google.com/**');
+	await other.context().setOffline(false);
+
+	await expect(other.locator('#toast-text')).toContainText('Older changes', { timeout: 15000 });
+	expect(await texts(other)).toEqual(['Written later']);
+	const tabs = await sheet.dump();
+	expect(JSON.stringify(tabs.Journal)).toContain('my own note');
+	expect(JSON.stringify(tabs.Journal)).not.toContain('Written offline');
+	expect(JSON.stringify(tabs['Older changes'])).toContain('Written offline');
+});
+
+test('a Sheet with the script from before still syncs, and offers the update', async ({ page }) => {
+	await sheet.reset();
+	await page.route('https://script.google.com/**', async route => {
+		const answer = await (await fetch('http://localhost:8171/', { method: 'POST', body: route.request().postData() })).json();
+		await route.fulfill({ json: { ok: answer.ok, error: answer.error, tables: answer.tables }, headers: { 'access-control-allow-origin': '*' } });
+	});
+	await page.goto('./');
+	await connect(page, await sheet.key());
+	await add(page, 'Still saved');
+	await expect.poll(async () => JSON.stringify(await sheet.dump()), { timeout: 15000 }).toContain('Still saved');
+	await expect(page.locator('#sync-status')).toContainText('has an update');
+	await page.click('#open-settings');
+	await expect(page.locator('#script-update')).toContainText('Manage deployments');
+	await page.screenshot({ path: 'test-results/update.png' });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.screenshot({ path: 'test-results/update-phone.png' });
+});
+
 test('discarding a draft asks first', async ({ page }) => {
 	await page.goto('./');
 	await page.fill('#text', 'Half a thought');
