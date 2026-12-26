@@ -4,6 +4,14 @@ A line or two a day: title, emoji, a rating out of five and an optional place, w
 
 Live at **[raiwet.ca/journal](https://raiwet.ca/journal/)**, served by GitHub Pages from `docs/`.
 
+## Before relying on it
+
+- **It isn't encrypted.** Anyone who can open your browser, your Google account or the Sheet can read it.
+- **Streaks go by the dates on entries,** so a wrong date breaks one.
+- **A place's name comes from OpenStreetMap,** and may be the nearest town rather than where you were.
+- **What's only on the device can be lost.** An iPhone's or iPad's browser can erase it after about a week without a visit, unless the tool's on the Home Screen, which keeps a separate copy of its own. Connect a Sheet, or save a backup.
+- **Anyone with the Sheet's address and key, or its connection link, can read and change what's in it.** Treat them like a password.
+
 ## Files
 
 | File | What it is |
