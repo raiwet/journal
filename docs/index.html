@@ -3,7 +3,7 @@
 	Journal: raiwet.ca/journal/
 	One entry a day with an optional title, emoji and rating, in the spirit of
 	Matthew Dicks' Homework for Life. Saves on the device first, then to its own
-	Google Sheet (/projects/assets/js/2026-12-25-2/sheet-script.gs), in a tab called "Journal".
+	Google Sheet (/projects/assets/js/2026-12-30/sheet-script.gs), in a tab called "Journal".
 -->
 <html lang="en">
 	<head>
@@ -31,19 +31,19 @@
 		<link rel="apple-touch-icon" href="assets/png/icon.png">
 		<link rel="manifest" href="manifest.webmanifest">  <!-- installable as an app -->
 		<meta name="theme-color" content="#0e7c86">
-		<link rel="stylesheet" href="/projects/assets/css/2026-12-25-2/scroll.css">
-		<link rel="stylesheet" href="/projects/assets/css/2026-12-25-2/tool.css">
-		<link rel="stylesheet" href="/projects/assets/css/2026-12-25-2/popup.css">
+		<link rel="stylesheet" href="/projects/assets/css/2026-12-30/scroll.css">
+		<link rel="stylesheet" href="/projects/assets/css/2026-12-30/tool.css">
+		<link rel="stylesheet" href="/projects/assets/css/2026-12-30/popup.css">
 		<link rel="stylesheet" href="assets/css/style.css">
-		<script src="/projects/assets/js/2026-12-25-2/store.js" data-main="journal"></script>  <!-- what's saved on this device: read before the tool starts -->
-		<script src="/projects/assets/js/2026-12-25-2/safety.js" data-keys="journal journal-sheet" data-name="Journal"></script>  <!-- backups, earlier copies, and warnings when something isn't saved -->
-		<script src="/projects/assets/js/2026-12-25-2/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
-		<script src="/projects/assets/js/2026-12-25-2/remember.js" data-remember="view range"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
-		<script src="/projects/assets/js/2026-12-25-2/guide.js" defer></script>  <!-- the Guide: contents on the left, topics on the right -->
-		<script src="/projects/assets/js/2026-12-25-2/popup.js" defer></script>  <!-- opening and closing the pop-ups -->
-		<script src="/projects/assets/js/2026-12-25-2/install.js" defer></script>  <!-- works offline, and can be installed -->
-		<script src="/projects/assets/js/2026-12-25-2/pin.js" defer></script>  <!-- the tab bar stays at the top while scrolling -->
-		<script src="/projects/assets/js/2026-12-25-2/copy.js" defer></script>  <!-- copy buttons in boxes marked data-copy -->
+		<script src="/projects/assets/js/2026-12-30/store.js" data-main="journal"></script>  <!-- what's saved on this device: read before the tool starts -->
+		<script src="/projects/assets/js/2026-12-30/safety.js" data-keys="journal journal-sheet" data-name="Journal"></script>  <!-- backups, earlier copies, and warnings when something isn't saved -->
+		<script src="/projects/assets/js/2026-12-30/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+		<script src="/projects/assets/js/2026-12-30/remember.js" data-remember="view range"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
+		<script src="/projects/assets/js/2026-12-30/guide.js" defer></script>  <!-- the Guide: contents on the left, topics on the right -->
+		<script src="/projects/assets/js/2026-12-30/popup.js" defer></script>  <!-- opening and closing the pop-ups -->
+		<script src="/projects/assets/js/2026-12-30/install.js" defer></script>  <!-- works offline, and can be installed -->
+		<script src="/projects/assets/js/2026-12-30/pin.js" defer></script>  <!-- the tab bar stays at the top while scrolling -->
+		<script src="/projects/assets/js/2026-12-30/copy.js" defer></script>  <!-- copy buttons in boxes marked data-copy -->
 </head>
 	<body>
 		<nav class="nav" id="site-nav" data-logo></nav>
@@ -304,8 +304,8 @@
 						<li><b>Get your connection link.</b> Back in your Sheet, open the <b>Connect</b> tab and paste that address into the yellow box. Your <b>connection link</b> appears below it.</li>
 						<li><b>Connect the tracker.</b> Click the link, then <b>Connect</b>. In a moment the status line says <b>Synced</b>, and the Journal tab appears in your Sheet.</li>
 					</ol>
-					<p><b>On your other devices</b>, open the Sheet there (the Google Sheets app works), go to the <b>Connect</b> tab and tap the link.</p>
-					<p><b>If you added this to an iPhone’s Home Screen</b>, copy the link instead of tapping it, since a tapped link opens in Safari, which keeps its own separate copy. Then open the tracker from the Home Screen, paste the link into <b>Script address</b> in Settings, and tap <b>Save</b>.</p>
+					<p><b>On your other devices</b>, you only need the link. In Settings on a device that’s connected, tap <b>Copy connection link</b>, send it to the other device, and open it there. The same link is in the Sheet’s <b>Connect</b> tab.</p>
+					<p><b>If you added this to an iPhone’s Home Screen</b>, copy the link instead of tapping it, since a tapped link opens in Safari, which keeps its own separate copy. Then open the tracker from the Home Screen, paste the link into <b>Connection link</b> in Settings, and tap <b>Connect</b>.</p>
 					<p><b>Keep the link and the Sheet to yourself.</b> The link has your key in it, and so does the Connect tab. Anyone with either can read and change your entries.</p>
 					<p><b>If something’s not right:</b></p>
 					<ul>
@@ -335,12 +335,12 @@
 			</dialog>
 		</main>
 
-		<script src="/projects/assets/js/2026-12-25-2/dates.js"></script>  <!-- dates in numbers as yyyy-mm-dd -->
+		<script src="/projects/assets/js/2026-12-30/dates.js"></script>  <!-- dates in numbers as yyyy-mm-dd -->
 		<script src="assets/js/entries.js"></script>
 
-		<script src="/projects/assets/js/2026-12-25-2/sync.js"></script>  <!-- saving and syncing: the Sheet, or a file on this computer -->
-		<script src="/projects/assets/js/2026-12-25-2/tracker.js"></script>  <!-- what every tracker's page does the same way: messages, the Sheet connection, export -->
-		<script src="/projects/assets/js/2026-12-25-2/import.js"></script>  <!-- importing from a file -->
+		<script src="/projects/assets/js/2026-12-30/sync.js"></script>  <!-- saving and syncing: the Sheet, or a file on this computer -->
+		<script src="/projects/assets/js/2026-12-30/tracker.js"></script>  <!-- what every tracker's page does the same way: messages, the Sheet connection, export -->
+		<script src="/projects/assets/js/2026-12-30/import.js"></script>  <!-- importing from a file -->
 		<script src="assets/js/app.js"></script>
 	</body>
 </html>
